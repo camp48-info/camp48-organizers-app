@@ -1272,7 +1272,7 @@ async function mockApi(action,p){
   const o=myOrg();
   const mine=db.entries.filter(e=>e.code===o.code);
   return{ok:true,admin:false,user:mockOrgView(o),must_change_password:mustChange,
-   camps:mustChange?[]:db.camps.filter(c=>c.active).map(mockCampView),att:mustChange?[]:mine,branches:db.branches};
+   camps:(mustChange||o.idStatus!=='approved')?[]:db.camps.filter(c=>c.active).map(mockCampView),att:(mustChange||o.idStatus!=='approved')?[]:mine,branches:db.branches};
  }
  if(action==='changePassword'){
   const cur=String(p.current_password||''),nw=String(p.new_password||'');
@@ -1302,7 +1302,7 @@ async function mockApi(action,p){
   case 'photoView':{
    const o=db.orgs.find(x=>x.code===p.code||x.id===Number(p.id));
    if(!o)fail('المنظّم ده مش موجود.');
-   const viewer=myOrg();const canReview=sess.admin||canSeeAllowancesReport(viewer);
+   const viewer=myOrg();const canReview=sess.admin||canSeeAllowancesReport(viewer)||(viewer&&viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||''));
    if(!canReview&&sess.code!==o.code)fail('ممنوع تشوف صورة حد تاني.');
    const d=p.side==='front'?o.front_file:o.back_file;
    if(!d)fail('الصورة دي لسه ما اترفعتش.');
@@ -1334,7 +1334,7 @@ async function mockApi(action,p){
     nationalId:o.nat_id,phone:o.phone,email:o.email||'',hasFront:!!o.front_file,hasBack:!!o.back_file,active:!!o.active});
    if(sess.admin)return{ok:true,all:true,members:[],evals:db.evals,hrEvals:[],canSeeHr:false,camps};
    const me=myOrg();
-   if(!me||!/ليدر/.test(me.committee_role||''))fail('التقييمات لليدرز بس.');
+   if(!me||me.idStatus!=='approved'||!/ليدر/.test(me.committee_role||''))fail('التقييمات بتتفتح بعد اعتماد البطاقة، ولليدرز بس.');
    const isHR=me.committee==='لجنة HR';
    const canSeeHr=me.committee==='اللجنة الفنية';
    const members=db.orgs.filter(o=>o.active&&o.committee===me.committee&&o.code!==me.code).map(memberView);
@@ -1345,7 +1345,7 @@ async function mockApi(action,p){
   case 'evalSave':{
    if(sess.admin)fail('الأدمن بيشوف التقييمات بس، التقييم من الليدر.');
    const me=myOrg();
-   if(!me||!/ليدر/.test(me.committee_role||''))fail('التقييمات لليدرز بس.');
+   if(!me||me.idStatus!=='approved'||!/ليدر/.test(me.committee_role||''))fail('التقييمات بتتفتح بعد اعتماد البطاقة، ولليدرز بس.');
    const target=db.orgs.find(o=>o.code===p.code&&o.active);
    if(!target)fail('العضو ده مش موجود.');
    if(target.committee!==me.committee)fail('تقدر تقيّم أعضاء لجنتك بس.');
@@ -1398,7 +1398,7 @@ async function mockApi(action,p){
     {active:o.active,att_count:db.entries.filter(e=>e.code===o.code).length,has_password:!!o.password}))};
   case 'aCamps':{
    const viewer=myOrg();
-   if(!sess.admin&&!(viewer&&viewer.committee==='لجنة المعلومات'))fail('إدارة الكامبات للأدمن ولجنة المعلومات بس.');
+   if(!sess.admin&&!(viewer&&viewer.idStatus==='approved'&&viewer.committee==='لجنة المعلومات'))fail('إدارة الكامبات بتتفتح بعد اعتماد البطاقة، وللأدمن ولجنة المعلومات بس.');
    return{ok:true,camps:db.camps.map(mockCampView)};}
   case 'aState':needAdmin();return{ok:true,gs:true,pending:0,last_ok:'',error:'',folder:'(تجريبي)',branches:db.branches};
   case 'aAtt':{
@@ -1480,7 +1480,7 @@ async function mockApi(action,p){
   }
   case 'aCampAdd':{
    const viewer=myOrg();
-   if(!sess.admin&&!(viewer&&viewer.committee==='لجنة المعلومات'))fail('إضافة الكامبات للأدمن ولجنة المعلومات بس.');
+   if(!sess.admin&&!(viewer&&viewer.idStatus==='approved'&&viewer.committee==='لجنة المعلومات'))fail('إضافة الكامبات بتتفتح بعد اعتماد البطاقة، وللأدمن ولجنة المعلومات بس.');
    const number=String(p.number||'').trim();
    if(!number)fail('اكتب رقم الكامب.');
    if(db.camps.some(c=>String(c.number)===number))fail('فيه كامب بنفس الرقم ده أصلاً.');
@@ -1492,7 +1492,7 @@ async function mockApi(action,p){
   }
   case 'aCampUpd':{
    const viewer=myOrg();
-   if(!sess.admin&&!(viewer&&viewer.committee==='لجنة المعلومات'))fail('تعديل الكامبات للأدمن ولجنة المعلومات بس.');
+   if(!sess.admin&&!(viewer&&viewer.idStatus==='approved'&&viewer.committee==='لجنة المعلومات'))fail('تعديل الكامبات بيفتح بعد اعتماد البطاقة، وللأدمن ولجنة المعلومات بس.');
    const c=db.camps.find(x=>x.id===Number(p.id)||String(x.number)===String(p.id));
    if(!c)fail('الكامب ده مش موجود.');
    if(p.del)db.camps=db.camps.filter(x=>x!==c);
@@ -1563,7 +1563,7 @@ function renderLogin(err){
  +(ben
   ?'<form onsubmit="return doBeneficiaryLogin(event)">'+pwField('ben-password','باسورد المستفيدين','current-password','الباسورد')
    +'<button class="btn" id="ben-login-btn">دخول كمستفيد</button></form>'
-   +'<p class="muted" style="text-align:center;margin-top:12px">الباسورد بيوصلك من لجنة المعلومات في الكامب، وبيفتح تسجيل المستفيدين للكامب بتاعه بس.</p>'
+   +'<p class="muted" style="text-align:center;margin-top:12px">الباسورد بيوصلك من لجنة المعلومات في الكامب.</p>'
   :'<form onsubmit="return doLogin(event)"><div class="field"><label>الكود</label><input id="code" autocomplete="username" required placeholder="الكود"></div>'
    +pwField('password','الباسورد','current-password','الباسورد')
    +'<button class="btn" id="login-btn">دخول</button></form>'
@@ -1643,11 +1643,15 @@ async function doChangePassword(e,forced){e.preventDefault();
 
 /* ---------- اعتماد البطاقة (لجنة المعلومات) ---------- */
 function isInfoLeader(){return !!(S.user&&S.user.committee==='لجنة المعلومات'&&/ليدر/.test(S.user.committee_role||''));}
+/* مافيش أي داتا/تقارير/كامبات قبل اعتماد البطاقة من ليدر المعلومات
+   (الاستثناء الوحيد: ليدر المعلومات نفسه يقدر يراجع بطاقات غيره وهو لسه مش معتمد) */
+function idApproved(u){u=u||S.user;return !!(u&&u.idStatus==='approved');}
 /* تقرير البدلات (قراءة بس): كل أعضاء لجنة المعلومات + ليدر اللجنة الفنية */
 function canSeeAllowancesReport(u){
  u=u||S.user;
  if(!u)return false;
  const role=u.committee_role||u.role||'';
+ if(u.idStatus!=='approved')return false;
  return u.committee==='لجنة المعلومات'||(u.committee==='اللجنة الفنية'&&/ليدر/.test(role));
 }
 function idStatusBadge(st){
@@ -1659,18 +1663,34 @@ function idStatusBadge(st){
 function idStatusBanner(u){
  const st=u.idStatus||'none';
  if(st==='approved')return '<div class="msg show msg-ok" style="margin-bottom:14px">✅ البطاقة معتمدة من لجنة المعلومات، تقدر تسجل حضورك في أي كامب.</div>';
- if(st==='pending')return '<div class="msg show" style="margin-bottom:14px;background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--warning-text)">⏳ البطاقة قيد مراجعة لجنة المعلومات، التسجيل هيفتح أول ما تُعتمد.</div>';
- if(st==='rejected')return '<div class="msg show msg-error" style="margin-bottom:14px">❌ البطاقة اترفضت'+(u.idNote?' — السبب: '+esc(u.idNote):'')+'<br>ارفع صورة أوضح وش وضهر وهتتراجع تاني.</div>';
- return '<div class="msg show msg-error" style="margin-bottom:14px">🪪 ارفع صورة البطاقة وش وضهر، وبعد اعتماد لجنة المعلومات مرة واحدة هتقدر تسجل في أي كامب.</div>';
+ if(st==='pending')return '<div class="msg show" style="margin-bottom:14px;background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--warning-text)">⏳ <b>البطاقة قيد مراجعة ليدر لجنة المعلومات.</b><br>مش هيتفتحلك أي تقارير أو كامبات أو تسجيل حضور لحد ما البطاقة تُعتمد.</div>';
+ if(st==='rejected')return '<div class="msg show msg-error" style="margin-bottom:14px;font-size:16px;line-height:1.7">🔔 <b>إشعار: تم رفض صورة البطاقة</b>'
+  +(u.idNote?'<br>سبب الرفض: <b>'+esc(u.idNote)+'</b>':'')
+  +'<br>ارفع البطاقة من تاني بصورة أوضح وش وضهر، وهتروح لليدر لجنة المعلومات يراجعها من جديد.'
+  +'<br><button type="button" class="btn btn-danger btn-sm" style="width:auto;margin-top:8px" onclick="scrollToIdUpload()">🪪 ارفع البطاقة من تاني</button></div>';
+ return '<div class="msg show msg-error" style="margin-bottom:14px">🪪 ارفع صورة البطاقة وش وضهر، وبعد اعتماد ليدر لجنة المعلومات مرة واحدة هيتفتحلك التسجيل والتقارير والكامبات.</div>';
+}
+function scrollToIdUpload(){
+ const el=document.getElementById('id-upload-card');
+ if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+ const inp=document.querySelector('#id-upload-card input[type="file"]');
+ if(inp)setTimeout(()=>{try{inp.focus();}catch(e){}},450);
 }
 function orgTabs(active){
- let html='<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">بياناتي</button>';
- if(isInfoCommittee())html+='<button class="'+(active==='camps'?'active':'')+'" onclick="S.orgView=\'camps\';renderOrg()">🏕️ الكامبات</button>';
- if(canSeeAllowancesReport())html+='<button class="'+(active==='report'?'active':'')+'" onclick="S.orgView=\'report\';renderOrg()">💰 تقرير البدلات</button>';
- if(canSeeAllowancesReport())html+='<button class="'+(active==='beneficiaries'?'active':'')+'" onclick="S.orgView=\'beneficiaries\';renderOrg()">🏕️ المستفيدين</button>';
- if(isLeader())html+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
- if(isInfoLeader())html+='<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button>';
- return html+'</div>';
+ /* غير المعتمد: بياناتي بس، وليدر المعلومات يحتفظ بمراجعة البطاقات عشان يعتمد غيره */
+ if(!idApproved()){
+  if(!isInfoLeader())return '';
+  return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">بياناتي</button>'
+   +'<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button></div>';
+ }
+ let extra='';
+ if(isInfoCommittee())extra+='<button class="'+(active==='camps'?'active':'')+'" onclick="S.orgView=\'camps\';renderOrg()">🏕️ الكامبات</button>';
+ if(canSeeAllowancesReport())extra+='<button class="'+(active==='report'?'active':'')+'" onclick="S.orgView=\'report\';renderOrg()">💰 تقرير البدلات</button>';
+ if(canSeeAllowancesReport())extra+='<button class="'+(active==='beneficiaries'?'active':'')+'" onclick="S.orgView=\'beneficiaries\';renderOrg()">🏕️ المستفيدين</button>';
+ if(isLeader())extra+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
+ if(isInfoLeader())extra+='<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button>';
+ if(!extra)return '';
+ return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">بياناتي</button>'+extra+'</div>';
 }
 async function loadIdReview(){
  if(S.idReviewLoading)return;S.idReviewLoading=true;S.idReviewError='';
@@ -1757,20 +1777,19 @@ function renderOrg(){
  const registered=new Set(S.att.map(a=>a.camp_id));
  const open=S.camps.filter(c=>!registered.has(c.id));
  let html=topbar('بياناتي');
- if(isLeader()||canSeeAllowancesReport()||isInfoCommittee())html+=orgTabs('home');
+ html+=orgTabs('home');
  html+='<div class="card profile-card"><div class="profile-head"><div class="profile-top"><div class="avatar">'+esc((u.name||'؟').trim().charAt(0))+'</div>'
  +'<div><div class="p-name">'+esc(u.name)+'</div><div class="p-code">الكود: <span dir="ltr">'+esc(u.code)+'</span></div></div></div>'
  +'<div class="chips"><span class="chip">'+dot(u.committee)+esc(u.committee||'—')+'</span><span class="chip">'+esc(u.committee_role||'عضو لجنة')+'</span></div></div>'
  +'<div class="profile-body"><div class="info-grid">'
  +info('اللجنة',u.committee)+info('الدور',u.committee_role)+info('الرقم القومي',u.nat_id)+info('رقم التليفون',u.phone)+info('الإيميل الإلكتروني',u.email||'مش مسجل — اطلب من الأدمن يضيفه')
  +'</div></div></div>';
- html+='<div class="card"><h3 style="margin-bottom:6px">صورة البطاقة الشخصية</h3><p class="muted" style="margin-bottom:14px">ارفع صورة البطاقة وش وضهر مرة واحدة، ولجنة المعلومات هتراجعها وتعتمدها، وبعدها تقدر تسجل في أي كامب من غير اعتماد كل مرة.</p>'
+ html+='<div class="card" id="id-upload-card"><h3 style="margin-bottom:6px">صورة البطاقة الشخصية</h3><p class="muted" style="margin-bottom:14px">ارفع صورة البطاقة وش وضهر مرة واحدة، ولجنة المعلومات هتراجعها وتعتمدها، وبعدها تقدر تسجل في أي كامب من غير اعتماد كل مرة.</p>'
  +idStatusBanner(u)
  +'<div class="msg" id="id-msg"></div><div class="id-grid">'+idBox('front','وش البطاقة',u.front_file)+idBox('back','ضهر البطاقة',u.back_file)+'</div></div>';
+ if(idApproved(u)){
  html+='<div class="card"><h3 style="margin-bottom:12px">حضور كامب 🏕️</h3><div class="msg" id="att-msg"></div>';
- if((u.idStatus||'none')!=='approved')html+='<div class="empty">🔒 تسجيل الحضور مقفول لحد ما بطاقتك تُعتمد من لجنة المعلومات.<br>'
-  +((u.idStatus==='pending')?'بطاقتك قيد المراجعة دلوقتي ⏳':(u.idStatus==='rejected')?'بطاقتك اترفضت، ارفع صورة أوضح من فوق ❌':'ارفع وش وضهر البطاقة من فوق الأول 🪪')+'</div>';
- else if(!S.camps.length)html+='<div class="empty">مافيش كامبات مفتوحة للتسجيل دلوقتي.<br>أول ما الأدمن يفتح كامب هيظهر هنا.</div>';
+ if(!S.camps.length)html+='<div class="empty">مافيش كامبات مفتوحة للتسجيل دلوقتي.<br>أول ما الأدمن يفتح كامب هيظهر هنا.</div>';
  else if(!open.length)html+='<div class="empty">انت مسجّل في كل الكامبات المفتوحة ✓</div>';
  else{
   html+='<form onsubmit="return submitAtt(event)"><div class="field"><label>رقم الكامب</label><select id="att-camp" required>'
@@ -1788,6 +1807,7 @@ function renderOrg(){
  else html+=S.att.map(a=>'<div class="list-item"><b>كامب '+esc(a.camp_no)+'</b> — '+money(a.allowance_num!=null?a.allowance_num:a.allowances)
   +'<div class="muted">الفرع: '+esc(a.branch)+' · اتسجل: '+esc(String(a.created||'').slice(0,10))+'</div></div>').join('');
  html+='</div>';
+ }
  html+='<div class="card"><h3 style="margin-bottom:6px">تغيير الباسورد</h3><p class="muted" style="margin-bottom:14px">غيّر باسوردك في أي وقت. لو نسيته كلّم الأدمن يعملك باسورد مؤقت جديد.</p>'
  +'<div class="msg" id="my-pw-msg"></div><form onsubmit="return doChangePassword(event,false)">'
  +pwField('my-current','الباسورد الحالي','current-password','الباسورد الحالي')
@@ -1831,7 +1851,7 @@ async function submitAtt(e){e.preventDefault();
 
 /* ---------- تقييمات الكامب (ليدر اللجنة → ليدر HR) ---------- */
 const EVAL_CRITERIA=[['commitment','الالتزام'],['cooperation','التعاون'],['performance','الأداء'],['initiative','المبادرة']];
-function isLeader(){return !!(S.user&&/ليدر/.test(S.user.committee_role||''));}
+function isLeader(){return !!(S.user&&idApproved()&&/ليدر/.test(S.user.committee_role||''));}
 function evalCampNo(c){return String(c.number!=null?c.number:(c.no!=null?c.no:c.id));}
 function evalCamps(){const d=S.evalData;let camps=(d&&d.camps&&d.camps.length)?d.camps:(S.admin?S.allCamps:S.camps);
  return (camps||[]).map(c=>({no:evalCampNo(c),label:c.label||c.desc||'',day:c.day||c.date||'',active:(c.active!=null?c.active:c.open)}));}
@@ -2034,7 +2054,7 @@ function reportSection(){
 
 
 /* ---------- المستفيدين ---------- */
-function isInfoCommittee(){return !!(S.user&&S.user.committee==='لجنة المعلومات');}
+function isInfoCommittee(){return !!(S.user&&idApproved()&&S.user.committee==='لجنة المعلومات');}
 function canManageCamps(){return !!(S.admin||isInfoCommittee());}
 function saveBeneficiarySession(){try{if(BEN)localStorage.setItem('camp48_beneficiary',JSON.stringify(BEN));
  else localStorage.removeItem('camp48_beneficiary');}catch(e){}}
