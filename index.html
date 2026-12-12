@@ -865,7 +865,7 @@ async function mockApi(action,p){
   case 'att':{
    if(sess.admin)fail('ده للمنظّمين بس.');
    const o=myOrg();
-   if(o.idStatus!=='approved')fail(o.idStatus==='pending'?'بطاقتك قيد مراجعة لجنة المعلومات، التسجيل هيفتح بعد الاعتماد.':o.idStatus==='rejected'?'بطاقتك اترفضت، ارفع صورة أوضح واستنى اعتماد لجنة المعلومات.':'لازم ترفع صورة البطاقة وش وضهر وتتعتمد من لجنة المعلومات الأول.');
+   if(o.idStatus!=='approved')fail(o.idStatus==='pending'?'بطاقتك قيد مراجعة لجنة المعلومات، التسجيل هيفتح بعد الاعتماد.':o.idStatus==='rejected'?'بطاقتك اترفضت، ارفع صورة أوضح واستنى اعتماد لجنة المعلومات.':'لازم ترفع صورة البطاقة وش وضهر وتُعتمد من لجنة المعلومات الأول.');
    const camp=db.camps.find(c=>c.id===Number(p.camp_id));
    if(!camp)fail('رقم الكامب ده مش موجود.');
    if(!camp.active)fail('الكامب ده مقفول، التسجيل وقف.');
@@ -1163,7 +1163,7 @@ function idStatusBadge(st){
 function idStatusBanner(u){
  const st=u.idStatus||'none';
  if(st==='approved')return '<div class="msg show msg-ok" style="margin-bottom:14px">✅ البطاقة معتمدة من لجنة المعلومات، تقدر تسجل حضورك في أي كامب.</div>';
- if(st==='pending')return '<div class="msg show" style="margin-bottom:14px;background:#fff7e0;border:1px solid #e8c96a;color:#7a5b00">⏳ البطاقة قيد مراجعة لجنة المعلومات، التسجيل هيفتح أول ما تتعتمد.</div>';
+ if(st==='pending')return '<div class="msg show" style="margin-bottom:14px;background:#fff7e0;border:1px solid #e8c96a;color:#7a5b00">⏳ البطاقة قيد مراجعة لجنة المعلومات، التسجيل هيفتح أول ما تُعتمد.</div>';
  if(st==='rejected')return '<div class="msg show msg-error" style="margin-bottom:14px">❌ البطاقة اترفضت'+(u.idNote?' — السبب: '+esc(u.idNote):'')+'<br>ارفع صورة أوضح وش وضهر وهتتراجع تاني.</div>';
  return '<div class="msg show msg-error" style="margin-bottom:14px">🪪 ارفع صورة البطاقة وش وضهر، وبعد اعتماد لجنة المعلومات مرة واحدة هتقدر تسجل في أي كامب.</div>';
 }
@@ -1257,7 +1257,7 @@ function renderOrg(){
  +idStatusBanner(u)
  +'<div class="msg" id="id-msg"></div><div class="id-grid">'+idBox('front','وش البطاقة',u.front_file)+idBox('back','ضهر البطاقة',u.back_file)+'</div></div>';
  html+='<div class="card"><h3 style="margin-bottom:12px">حضور كامب 🏕️</h3><div class="msg" id="att-msg"></div>';
- if((u.idStatus||'none')!=='approved')html+='<div class="empty">🔒 تسجيل الحضور مقفول لحد ما بطاقتك تتعتمد من لجنة المعلومات.<br>'
+ if((u.idStatus||'none')!=='approved')html+='<div class="empty">🔒 تسجيل الحضور مقفول لحد ما بطاقتك تُعتمد من لجنة المعلومات.<br>'
   +((u.idStatus==='pending')?'بطاقتك قيد المراجعة دلوقتي ⏳':(u.idStatus==='rejected')?'بطاقتك اترفضت، ارفع صورة أوضح من فوق ❌':'ارفع وش وضهر البطاقة من فوق الأول 🪪')+'</div>';
  else if(!S.camps.length)html+='<div class="empty">مافيش كامبات مفتوحة للتسجيل دلوقتي.<br>أول ما الأدمن يفتح كامب هيظهر هنا.</div>';
  else if(!open.length)html+='<div class="empty">انت مسجّل في كل الكامبات المفتوحة ✓</div>';
