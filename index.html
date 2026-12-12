@@ -450,6 +450,17 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
   #print-area th{background:#e8f3e8}
   #print-area td.sig{height:40px;min-width:130px}
   #print-area .p-total{margin-top:12px;font-weight:800;font-size:15px}
+
+  #print-area .id-camp-title{font-size:16px;font-weight:900;margin:8px 0 6px;color:#14532d}
+  #print-area .id-card-block{border:1.5px solid #999;border-radius:8px;padding:7px 10px;margin:0 0 8px;height:80mm;box-sizing:border-box;page-break-inside:avoid;overflow:hidden}
+  #print-area .id-card-info{font-size:13px;line-height:1.55;margin-bottom:5px}
+  #print-area .id-card-info b{font-size:15px}
+  #print-area .id-card-imgs{display:flex;gap:10px}
+  #print-area .id-card-img{flex:1;text-align:center;font-size:12px;font-weight:800}
+  #print-area .id-card-img img{width:100%;height:57mm;object-fit:contain;border:1px solid #ccc;background:#fff}
+  #print-area .id-card-missing{height:57mm;border:1.5px dashed #bbb;display:flex;align-items:center;justify-content:center;color:#777;font-size:16px;background:#fafafa}
+  #print-area .id-page-break{page-break-after:always;height:0}
+  #print-area .id-camp-break{page-break-before:always}
 }
 
 .pw-field{position:relative}
@@ -866,7 +877,7 @@ function branchRank(b){
  return BRANCH_ORDER.length;
 }
 /* كل فرع تحت بعضه: الأبعد عن القاهرة الأول، والمجهول بعد المعروف أبجدياً، وجوّه الفرع الأسماء أبجدياً */
-function sortedEntries(){return [...(S.entries||[])].sort((a,b)=>{
+function sortedEntries(list){return [...(list||S.entries||[])].sort((a,b)=>{
  const ra=branchRank(a.branch),rb=branchRank(b.branch);
  if(ra!==rb)return ra-rb;
  if(ra>=BRANCH_ORDER.length){const c=branchKey(a.branch).localeCompare(branchKey(b.branch),'ar');if(c)return c;}
@@ -962,6 +973,136 @@ function downloadCsv(){
  a.href=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'}));
  a.download='camp48-allowances-A4.xls';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+
+
+/* ===== كشف بطايق المنظمين المسجلين في الكامب (PDF + إكسيل) ===== */
+function idCardRows(){
+ const campFilter=String(S.entryCamp||'');
+ const byKey=new Map();
+ (S.entries||[]).forEach(r=>{
+  if(campFilter&&String(r.camp_no)!==campFilter&&String(r.camp_id)!==campFilter)return;
+  const key=String(r.camp_no||r.camp_id||'')+'|'+String(r.code||((r.name||'')+'|'+(r.phone||'')));
+  const prev=byKey.get(key);
+  const stamp=x=>{const t=Date.parse(String(x.when||x.created||'').replace(' ','T'));return isNaN(t)?0:t;};
+  if(!prev||stamp(r)>stamp(prev)||(stamp(r)===stamp(prev)&&Number(r.id||0)>Number(prev.id||0)))byKey.set(key,r);
+ });
+ const orgByCode={};(S.orgs||[]).forEach(o=>{if(o.code)orgByCode[o.code]=o;});
+ const rows=[...byKey.values()].map(r=>{const o=orgByCode[r.code]||{};
+  return{camp_no:String(r.camp_no||r.camp_id||''),code:r.code||'',name:r.name||o.name||'',
+   committee:r.committee||o.committee||'',committee_role:r.committee_role||o.committee_role||'',
+   branch:r.branch||'',phone:normPhone(r.phone||o.phone||''),
+   hasFront:o.code?!!o.front_file:true,hasBack:o.code?!!o.back_file:true,front:'',back:''};});
+ /* تجميع بالكامب (لو كل الكامبات) وجوّه كل كامب ترتيب الفروع الأبعد أولاً */
+ const camps=[...new Set(rows.map(r=>r.camp_no))].sort((a,b)=>(Number(a)||0)-(Number(b)||0)||String(a).localeCompare(String(b),'ar'));
+ return camps.flatMap(c=>sortedEntries(rows.filter(r=>r.camp_no===c)));
+}
+async function fetchIdCardPhotos(rows,onProgress){
+ let done=0,next=0;
+ const fetchSide=async(r,side)=>{
+  if(side==='front'&&!r.hasFront)return'';
+  if(side==='back'&&!r.hasBack)return'';
+  try{const j=await callApi('photoView',{code:r.code,side});return normPhoto(j);}catch(e){return'';}
+ };
+ async function worker(){
+  while(next<rows.length){
+   const r=rows[next++];
+   const pair=await Promise.all([fetchSide(r,'front'),fetchSide(r,'back')]);
+   r.front=pair[0];r.back=pair[1];done++;
+   if(onProgress)onProgress(done,rows.length);
+  }
+ }
+ await Promise.all([worker(),worker(),worker()]);
+ return rows;
+}
+function idCardsTitle(){
+ const camp=(S.allCamps||[]).find(c=>String(c.id)===String(S.entryCamp));
+ return 'كامب 48 — كشف بطايق المنظمين'+(camp?' · كامب '+camp.number:(S.entryCamp?' · كامب '+S.entryCamp:' · كل الكامبات'));
+}
+function idCardImgHtml(src,label){
+ return '<div class="id-card-img"><div>'+label+'</div>'
+  +(src?'<img alt="'+label+'" src="'+esc(src)+'">':'<div class="id-card-missing">مش مرفوعة</div>')+'</div>';
+}
+function buildIdCardsPrintHtml(rows){
+ const multi=!S.entryCamp;
+ let html='<div class="p-head"><div class="p-logo" role="img" aria-label="لوجو الهيدر"></div>'
+  +'<div class="p-title"><h2>'+esc(idCardsTitle())+'</h2>'
+  +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
+  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
+ let camp=null,inCamp=0;
+ rows.forEach((r,i)=>{
+  if(multi&&r.camp_no!==camp){
+   if(camp!==null)html+='<div class="id-camp-break"></div>';
+   camp=r.camp_no;inCamp=0;
+   html+='<div class="id-camp-title">كامب '+esc(camp)+' — '+rows.filter(x=>x.camp_no===camp).length+' منظّم</div>';
+  }
+  html+='<div class="id-card-block"><div class="id-card-info"><b>'+(i+1)+'. '+esc(r.name)+'</b>'
+   +' · الكود: '+esc(r.code||'—')+' · '+esc(r.committee||'—')+' · '+esc(r.committee_role||'—')
+   +' · الفرع: '+esc(r.branch||'—')+' · التليفون: <span dir="ltr">'+esc(r.phone||'—')+'</span>'
+   +(multi?'':' · كامب '+esc(r.camp_no))+'</div>'
+   +'<div class="id-card-imgs">'+idCardImgHtml(r.front,'وش البطاقة')+idCardImgHtml(r.back,'ضهر البطاقة')+'</div></div>';
+  inCamp++;
+  if(inCamp%2===0&&i<rows.length-1&&(!multi||rows[i+1].camp_no===camp))html+='<div class="id-page-break"></div>';
+ });
+ html+='<div class="p-total">إجمالي المنظمين: '+rows.length+'</div>';
+ return html;
+}
+function buildIdCardsExcelHtml(rows){
+ const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const logoVar=getComputedStyle(document.documentElement).getPropertyValue('--report-logo-image').trim()
+   ||getComputedStyle(document.documentElement).getPropertyValue('--a3meda-logo-image').trim();
+ const logoUrl=(logoVar.match(/url\((.*)\)/)||[])[1]||'';
+ const img=(src,label)=>src?'<img src="'+escHtml(src)+'" width="320" height="200" alt="'+label+'">':'مش مرفوعة';
+ let camp=null,body='';
+ rows.forEach((r,i)=>{
+  if(!S.entryCamp&&r.camp_no!==camp){camp=r.camp_no;
+   body+='<tr><td colspan="10" class="camp">كامب '+escHtml(camp)+' — '+rows.filter(x=>x.camp_no===camp).length+' منظّم</td></tr>';}
+  body+='<tr><td>'+(i+1)+'</td><td><b>'+escHtml(r.name)+'</b></td><td>'+escHtml(r.code)+'</td>'
+   +'<td>'+escHtml(r.committee)+'</td><td>'+escHtml(r.committee_role)+'</td><td>'+escHtml(r.branch)+'</td>'
+   +'<td>'+escHtml(r.phone)+'</td><td>'+escHtml(r.camp_no)+'</td>'
+   +'<td class="photo">'+img(r.front,'وش البطاقة')+'</td><td class="photo">'+img(r.back,'ضهر البطاقة')+'</td></tr>';
+ });
+ return '<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="utf-8">'
+  +'<style>@page{size:A4 landscape;mso-page-orientation:landscape;margin:12mm 10mm}'
+  +'body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse;width:100%}'
+  +'th,td{border:1px solid #999;padding:6px 8px;text-align:right;font-size:12pt;vertical-align:middle}'
+  +'th{background:#e8f3e8}.camp{background:#d9ead3;font-weight:bold;font-size:14pt}'
+  +'td.photo{width:330px;height:210px;text-align:center}.total{font-weight:bold;font-size:14pt}</style></head><body>'
+  +(logoUrl?'<img src='+logoUrl+' height="64"><br>':'')
+  +'<h2 style="text-align:center">'+escHtml(idCardsTitle())+'</h2>'
+  +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
+  +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
+  +'<table><thead><tr><th>#</th><th>الاسم</th><th>الكود</th><th>اللجنة</th><th>الدور</th><th>الفرع</th><th>التليفون</th><th>الكامب</th><th>وش البطاقة</th><th>ضهر البطاقة</th></tr></thead><tbody>'
+  +body+'</tbody></table><p class="total">إجمالي المنظمين: '+rows.length+'</p></body></html>';
+}
+async function exportIdCards(kind,btn){
+ const rows=idCardRows();
+ if(!rows.length){toastError('مافيش منظّمين مسجلين في الكامب ده لسه.');msg('att-admin-msg','مافيش منظّمين مسجلين في الكامب ده لسه.');return;}
+ setBusy(btn,'جاري تجهيز البطايق 0/'+rows.length);
+ toastLoading('جاري تجهيز البطايق 0/'+rows.length+'...');
+ try{
+  await fetchIdCardPhotos(rows,(done,total)=>{
+   toastLoading('جاري تجهيز البطايق '+done+'/'+total+'...');
+   if(btn&&btn.disabled)btn.innerHTML='<span class="spinner" style="width:16px;height:16px;border-width:2px"></span>جاري تجهيز البطايق '+done+'/'+total;
+  });
+  if(kind==='excel'){
+   const html=buildIdCardsExcelHtml(rows);
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'}));
+   a.download='camp48-id-cards'+(S.entryCamp?'-camp'+S.entryCamp:'-all-camps')+'.xls';a.click();
+   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+   toastOk('تم تنزيل كشف البطايق إكسيل ✓');
+  }else{
+   document.getElementById('print-area').innerHTML=buildIdCardsPrintHtml(rows);
+   const imgs=[...document.querySelectorAll('#print-area img')];
+   await Promise.race([
+    Promise.all(imgs.map(im=>im.complete?Promise.resolve():new Promise(res=>{im.onload=res;im.onerror=res;}))),
+    new Promise(res=>setTimeout(res,3000))]);
+   toastOk('كشف البطايق جاهز للطباعة ✓');
+   window.print();
+  }
+ }catch(e){toastError(e.message||'حصل خطأ في تجهيز كشف البطايق.');msg('att-admin-msg',e.message||'حصل خطأ في تجهيز كشف البطايق.');}
+ finally{clearBusy(btn);}
 }
 
 /* ===== وضع تجريبي محلي (Mock) — بيشتغل بس لو CONFIG.apiUrl فاضي ===== */
@@ -1893,7 +2034,9 @@ function tabAtt(){
  +'<div class="total-line">الإجمالي: '+money(S.total)+' · '+S.entries.length+' تسجيل</div>'
  +'<div class="btn-row" style="margin-bottom:14px"><button class="btn" style="flex:1" onclick="downloadCsv()">تنزيل إكسيل</button>'
  +'<button class="btn btn-accent" style="flex:1" onclick="openPrintPicker()">طباعة / PDF</button>'
- +'<button class="btn btn-ghost" style="flex:1" onclick="syncSheet()">الشيت محدّث تلقائياً</button></div>';
+ +'<button class="btn btn-ghost" style="flex:1" onclick="syncSheet()">الشيت محدّث تلقائياً</button></div>'
+ +'<div class="btn-row" style="margin-bottom:14px"><button class="btn btn-accent" style="flex:1" onclick="exportIdCards(\'pdf\',this)">🪪 كشف بطايق PDF</button>'
+ +'<button class="btn" style="flex:1" onclick="exportIdCards(\'excel\',this)">🪪 كشف بطايق إكسيل</button></div>';
  if(!S.entries.length)html+='<div class="empty">مافيش تسجيلات بدلات لسه.</div>';
  else html+='<div class="table-scroll att-scroll"><table class="att-table"><thead><tr><th>الاسم</th><th>اللجنة / الدور</th><th>الفرع</th><th>البدلات</th><th></th></tr></thead><tbody>'
   +sortedEntries().map(r=>'<tr><td><b>'+esc(r.name)+'</b><div class="muted">كامب '+esc(r.camp_no)+' · '+esc(r.code||'')+'<br><span class="phone-num">'+esc(r.phone)+'</span><br>'+esc(r.when||'')+'</div></td>'
