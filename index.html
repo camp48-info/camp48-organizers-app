@@ -358,6 +358,14 @@ textarea{font-family:inherit;font-size:15px}
 .badge-member{background:#e3f1fa;color:#1c6b96}
 #print-area{display:none}
 @media print{#print-area{display:block}}
+
+.col-picker-overlay{position:fixed;inset:0;background:rgba(20,40,25,.55);z-index:999;display:flex;align-items:center;justify-content:center;padding:16px}
+.col-picker-card{background:#fff;border-radius:18px;padding:20px;max-width:420px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.col-picker-card h3{margin:0 0 6px}
+.col-picker-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+.col-picker-grid label{display:flex;align-items:center;gap:8px;background:var(--green-soft,#eef6e6);border:1px solid #d7e6bc;border-radius:12px;padding:11px 12px;font-weight:700;cursor:pointer}
+.col-picker-grid input{width:19px;height:19px;accent-color:var(--green,#3f7d2c)}
+@media print{.col-picker-overlay{display:none!important}}
 </style></head>
 <body>
 <header class="app-header">
@@ -371,6 +379,7 @@ textarea{font-family:inherit;font-size:15px}
 <div class="footer"><div class="a3meda-logo footer-logo" role="img" aria-label="إدارة رسالة أعمدة"></div><div class="slogan2">طريق جديد ... لتقوية العواميد</div></div>
 <div class="credit">Created by Mohamed Majd El-Din</div>
 <div id="print-area"></div>
+<div id="col-picker"></div>
 <script>
 "use strict";
 const COMMITTEES=['اللجنة الفنية','لجنة HR','لجنة المعلومات','لجنة PR','لجنة المطعم','لجنة الخدمات','لجنة الطوابير','لجنة القاعات','لجنة الميديا'];
@@ -415,6 +424,7 @@ function normMe(j){
 }
 function orgReq(o,code,active){return{code:code||o.code||'',name:o.name||'',committee:o.committee||'',
  role:o.committee_role||o.role||'عضو لجنة',nationalId:o.nat_id||o.nationalId||'',phone:o.phone||'',
+ ...(String(o.temp_password||o.tempPassword||'').trim()?{tempPassword:String(o.temp_password||o.tempPassword).trim()}:{}),
  ...(active!==undefined?{active:!!active}:{})};}
 async function rawLive(action,payload){
  let r;
@@ -474,7 +484,7 @@ async function callApi(action,payload){
   }
   case 'aOrgReset':{
    const code=codeForId(payload.id);
-   const j=await rawLive('aOrgReset',{code});
+   const j=await rawLive('aOrgReset',{code,tempPassword:String(payload.temp_password||'').trim()});
    return{ok:true,org:{code},temp_password:j.tempPassword};
   }
   case 'aImport':{
@@ -543,12 +553,64 @@ async function viewPhoto(id,side){
 const BRANCH_ORDER=['أسوان','كوم أمبو','إدفو','أرمنت','إسنا','الأقصر','قنا','نجع حمادي','سوهاج','أسيوط','المنيا','بني سويف','الفيوم','الجيزة','القاهرة'];
 function branchRank(b){const s=String(b||'').trim();const i=BRANCH_ORDER.findIndex(x=>s.includes(x));return i<0?BRANCH_ORDER.length:i;}
 function sortedEntries(){return [...(S.entries||[])].sort((a,b)=>branchRank(a.branch)-branchRank(b.branch)||String(a.branch||'').localeCompare(String(b.branch||''),'ar')||String(a.name||'').localeCompare(String(b.name||''),'ar'));}
+
+/* ===== اختيار أعمدة التقرير (طباعة + إكسيل) ===== */
+const REPORT_COLUMNS=[
+ {key:'num',label:'#',val:(r,i)=>i+1},
+ {key:'name',label:'الاسم',val:r=>r.name||''},
+ {key:'committee',label:'اللجنة',val:r=>r.committee||''},
+ {key:'role',label:'الدور',val:r=>r.committee_role||''},
+ {key:'branch',label:'الفرع',val:r=>r.branch||''},
+ {key:'phone',label:'التليفون',val:r=>r.phone||''},
+ {key:'allowances',label:'البدلات',val:r=>(r.allowance_num!=null?r.allowance_num:r.allowances)},
+ {key:'signature',label:'التوقيع',val:()=>''}
+];
+const REPORT_COLS_KEY='camp48_report_columns';
+function getReportColumns(){
+ try{const raw=JSON.parse(localStorage.getItem(REPORT_COLS_KEY)||'null');
+  if(Array.isArray(raw)){const cols=REPORT_COLUMNS.filter(c=>raw.includes(c.key));if(cols.length)return cols;}
+ }catch(e){}
+ return REPORT_COLUMNS.slice();
+}
+function saveReportColumns(keys){try{localStorage.setItem(REPORT_COLS_KEY,JSON.stringify(keys));}catch(e){}}
+function openPrintPicker(){
+ const sel=new Set(getReportColumns().map(c=>c.key));
+ document.getElementById('col-picker').innerHTML='<div class="col-picker-overlay" onclick="if(event.target===this)closePrintPicker()">'
+  +'<div class="col-picker-card"><h3>اختار أعمدة التقرير</h3>'
+  +'<p class="muted">علّم على الأعمدة اللي عاوزها. الأعمدة دي هتتطبع وتتنزل في الإكسيل، واختيارك هيتحفظ للمرة الجاية.</p>'
+  +'<div class="col-picker-grid">'
+  +REPORT_COLUMNS.map(c=>'<label><input type="checkbox" class="report-col" value="'+c.key+'" '+(sel.has(c.key)?'checked':'')+' onchange="updatePrintPicker()">'+c.label+'</label>').join('')
+  +'</div>'
+  +'<div class="btn-row" style="margin-bottom:12px"><button type="button" class="btn btn-ghost btn-sm" style="flex:1" onclick="setAllReportCols(true)">تحديد الكل</button>'
+  +'<button type="button" class="btn btn-ghost btn-sm" style="flex:1" onclick="setAllReportCols(false)">إلغاء الكل</button></div>'
+  +'<div class="msg" id="col-picker-msg"></div>'
+  +'<div class="btn-row"><button type="button" class="btn btn-ghost" style="flex:1" onclick="closePrintPicker()">إلغاء</button>'
+  +'<button type="button" class="btn btn-accent" style="flex:2" id="col-picker-print" onclick="confirmPrint()">اطبع</button></div>'
+  +'</div></div>';
+ updatePrintPicker();
+}
+function closePrintPicker(){document.getElementById('col-picker').innerHTML='';}
+function setAllReportCols(on){document.querySelectorAll('.report-col').forEach(x=>x.checked=!!on);updatePrintPicker();}
+function pickedReportKeys(){return [...document.querySelectorAll('.report-col:checked')].map(x=>x.value);}
+function updatePrintPicker(){
+ const n=pickedReportKeys().length;const b=document.getElementById('col-picker-print');
+ if(b)b.disabled=!n;
+ if(!n)msg('col-picker-msg','اختار عمود واحد على الأقل عشان تطبع.');
+ else{const m=document.getElementById('col-picker-msg');if(m){m.textContent='';m.className='msg';}}
+}
+function confirmPrint(){
+ const keys=pickedReportKeys();
+ if(!keys.length)return updatePrintPicker();
+ saveReportColumns(keys);closePrintPicker();
+ printAtt(REPORT_COLUMNS.filter(c=>keys.includes(c.key)));
+}
+
 function downloadCsv(){
  const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const camp=(S.allCamps||[]).find(c=>String(c.id)===String(S.entryCamp));
- const head=['#','رقم الكامب','الكود','الاسم','اللجنة','الدور','الفرع','رقم التليفون','البدلات','تاريخ التسجيل','التوقيع'];
- const rows=sortedEntries().map((r,i)=>[i+1,r.camp_no,r.code||'',r.name,r.committee||'',r.committee_role||'',r.branch,r.phone,
-   r.allowance_num!=null?r.allowance_num:r.allowances,r.when||'','']);
+ const cols=getReportColumns();
+ const head=cols.map(c=>c.label);
+ const rows=sortedEntries().map((r,i)=>cols.map(c=>c.val(r,i)));
  const logoVar=getComputedStyle(document.documentElement).getPropertyValue('--report-logo-image').trim()
    ||getComputedStyle(document.documentElement).getPropertyValue('--a3meda-logo-image').trim();
  const logoUrl=(logoVar.match(/url\((.*)\)/)||[])[1]||'';
@@ -563,7 +625,7 @@ function downloadCsv(){
   +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
   +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
   +'<table><thead><tr>'+head.map(h=>'<th>'+escHtml(h)+'</th>').join('')+'</tr></thead><tbody>'
-  +rows.map(r=>'<tr>'+r.map((v,i)=>'<td'+(i===r.length-1?' class="sig"':'')+'>'+escHtml(v)+'</td>').join('')+'</tr>').join('')
+  +rows.map(r=>'<tr>'+r.map((v,i)=>'<td'+(cols[i].key==='signature'?' class="sig"':'')+'>'+escHtml(v)+'</td>').join('')+'</tr>').join('')
   +'</tbody></table><p class="total">الإجمالي: '+escHtml(S.total||0)+' · '+rows.length+' منظّم</p></body></html>';
  const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'}));
@@ -639,7 +701,7 @@ async function mockApi(action,p){
  if(action==='changePassword'){
   const cur=String(p.current_password||''),nw=String(p.new_password||'');
   if(nw!==String(p.confirm_password||''))fail('الباسورد الجديد وتأكيده مش زي بعض.');
-  if(nw.length<6)fail('الباسورد الجديد لازم يكون 6 حروف أو أرقام على الأقل.');
+  if(nw.length<8)fail('الباسورد الجديد لازم يكون 8 حروف أو أرقام على الأقل.');
   if(['123456','000000','111111','123123','password','camp48'].includes(nw.toLowerCase()))fail('الباسورد ده سهل أوي، اختار واحد أصعب.');
   if(nw===cur)fail('الباسورد الجديد ما ينفعش يكون نفس الباسورد الحالي.');
   if(sess.admin){
@@ -706,7 +768,7 @@ async function mockApi(action,p){
    if(code.toLowerCase()==='admin')fail('الكود ده محجوز للأدمن.');
    if(db.orgs.some(o=>o.code===code))fail('الكود ده مستخدم لمنظّم تاني، اختار كود مختلف.');
    const temp=String(p.temp_password||'').trim()||genTempPw();
-   if(temp.length<6)fail('الباسورد المؤقت لازم يكون 6 على الأقل.');
+   if(temp.length<8)fail('الباسورد المؤقت لازم يكون 8 على الأقل.');
    db.orgs.push({id:db.nextId++,code,name:String(p.name).trim(),committee:p.committee,committee_role:p.committee_role,
     nat_id:String(p.nat_id).trim(),phone:String(p.phone).trim(),front_file:'',back_file:'',
     password:temp,mustChange:true,active:1});
@@ -732,7 +794,7 @@ async function mockApi(action,p){
    const o=db.orgs.find(x=>x.id===Number(p.id));
    if(!o)fail('المنظّم ده مش موجود.');
    const temp=String(p.temp_password||'').trim()||genTempPw();
-   if(temp.length<6)fail('الباسورد المؤقت لازم يكون 6 على الأقل.');
+   if(temp.length<8)fail('الباسورد المؤقت لازم يكون 8 على الأقل.');
    o.password=temp;o.mustChange=true;
    Object.keys(db.sessions).forEach(t=>{if(db.sessions[t].code===o.code)delete db.sessions[t];});
    mockSave(db);return{ok:true,org:{code:o.code},temp_password:temp};
@@ -749,7 +811,7 @@ async function mockApi(action,p){
      if(code.toLowerCase()==='admin')throw new Error('الكود ده محجوز للأدمن.');
      if(db.orgs.some(o=>o.code===code))throw new Error('الكود مستخدم قبل كده.');
      const temp=String(r.temp_password||'').trim()||genTempPw();
-     if(temp.length<6)throw new Error('الباسورد المؤقت قصير.');
+     if(temp.length<8)throw new Error('الباسورد المؤقت قصير.');
      db.orgs.push({id:db.nextId++,code,name:String(r.name).trim(),committee:r.committee,
       committee_role:r.committee_role,nat_id:String(r.nat_id).trim(),phone:String(r.phone).trim(),
       front_file:'',back_file:'',password:temp,mustChange:true,active:1});
@@ -826,7 +888,7 @@ function renderChangePassword(forced){
  app.innerHTML='<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48"></div>'
  +'<div class="card login-card"><div class="a3meda-logo login-logo" role="img" aria-label="إدارة رسالة أعمدة"></div>'
  +'<h2 style="text-align:center;margin-bottom:6px">غيّر الباسورد المؤقت</h2>'
- +'<p class="muted" style="text-align:center;margin-bottom:16px">أهلاً ' +esc(S.user&&S.user.name||'بيك')+'، قبل ما تكمل لازم تعمل باسورد جديد خاص بيك. الباسورد 6 حروف أو أرقام على الأقل، ومختلف عن المؤقت.</p>'
+ +'<p class="muted" style="text-align:center;margin-bottom:16px">أهلاً ' +esc(S.user&&S.user.name||'بيك')+'، قبل ما تكمل لازم تعمل باسورد جديد خاص بيك. الباسورد 8 حروف أو أرقام على الأقل، ومختلف عن المؤقت.</p>'
  +'<div class="msg" id="cp-msg"></div>'
  +'<form onsubmit="return doChangePassword(event,true)">'
  +pwField('cp-current','الباسورد المؤقت الحالي','current-password','الباسورد المؤقت')
@@ -839,7 +901,7 @@ async function doChangePassword(e,forced){e.preventDefault();
  const cur=val(forced?'cp-current':'my-current'),nw=val(forced?'cp-new':'my-new'),cf=val(forced?'cp-confirm':'my-confirm');
  const mid=forced?'cp-msg':'my-pw-msg';
  if(nw!==cf){msg(mid,'الباسورد الجديد وتأكيده مش زي بعض');return false;}
- if(nw.length<6){msg(mid,'الباسورد الجديد لازم يكون 6 حروف أو أرقام على الأقل');return false;}
+ if(nw.length<8){msg(mid,'الباسورد الجديد لازم يكون 8 حروف أو أرقام على الأقل');return false;}
  const btn=document.getElementById(forced?'cp-btn':'my-pw-btn');if(btn)btn.disabled=true;
  try{await post('/api/change-password',{current_password:cur,new_password:nw,confirm_password:cf});
   if(forced){await boot();}
@@ -957,9 +1019,8 @@ function tabOrgs(){
  +'<div class="field"><label>الرقم القومي (14 رقم)</label><input id="o-nat" required inputmode="numeric" maxlength="14" value="'+esc(e?e.nat_id:'')+'"></div>'
  +'<div class="field"><label>رقم التليفون</label><input id="o-phone" required inputmode="tel" value="'+esc(e?e.phone:'')+'"></div>'
  +(e?'':'<div class="field"><label>الكود (اختياري — سيبه فاضي ويتولد تلقائياً)</label><input id="o-code"></div>'
- +(CONFIG.apiUrl?'<p class="muted" style="margin-bottom:12px">الباسورد المؤقت بيتولد تلقائياً من السيرفر وبيظهر لك مرة واحدة بعد الإضافة عشان تبعته للمنظّم مع الكود.</p>'
- :'<div class="field"><label>الباسورد المؤقت (سيبه فاضي ويتولد ويظهر لك مرة واحدة)</label><div class="pw-field"><input id="o-temp" autocomplete="off" placeholder="باسورد مؤقت"><button type="button" class="pw-toggle" onclick="document.getElementById(\'o-temp\').value=genTempPw()">توليد</button></div>'
- +'<p class="muted" style="margin-top:6px">ابعته للمنظّم مع الكود، وأول ما يدخل هيتطلب منه يغيّره لباسورد خاص بيه.</p></div>'))
+ +'<div class="field"><label>الباسورد المؤقت (انت اللي بتكتبه — المنظّم هيغيّره أول دخول)</label><div class="pw-field"><input id="o-temp" type="password" required minlength="8" autocomplete="new-password" placeholder="8 حروف أو أرقام على الأقل"><button type="button" class="pw-toggle" onclick="togglePw(\'o-temp\',this)">إظهار</button></div>'
+ +'<p class="muted" style="margin-top:6px">اكتبه بنفسك وابعته للمنظّم مع الكود، وبيظهر لك مرة واحدة بعد الإضافة عشان توزّعه، وأول ما يدخل هيتطلب منه يغيّره لباسورد خاص بيه.</p></div>')
  +'<div class="btn-row"><button class="btn" style="flex:1">'+(e?'حفظ التعديل':'إضافة المنظّم')+'</button>'
  +(e?'<button type="button" class="btn btn-ghost" style="width:auto" onclick="S.editing=null;renderAdmin()">إلغاء</button>':'')
  +'</div></form></div>';
@@ -986,7 +1047,9 @@ async function saveOrg(e){e.preventDefault();
  const b={name:val('o-name'),committee:val('o-committee'),committee_role:val('o-role'),nat_id:val('o-nat'),phone:val('o-phone')};
  try{
   if(S.editing){await post('/api/a/org/upd',{id:S.editing.id,...b});S.editing=null;}
-  else{const j=await post('/api/a/org',{...b,code:val('o-code'),temp_password:(document.getElementById('o-temp')?val('o-temp'):'')});await loadAdmin();
+  else{const temp=(document.getElementById('o-temp')?val('o-temp'):'').trim();
+   if(temp.length<8){msg('org-msg','اكتب باسورد مؤقت 8 حروف أو أرقام على الأقل.');return false;}
+   const j=await post('/api/a/org',{...b,code:val('o-code'),temp_password:temp});await loadAdmin();
    msg('org-msg','اتضاف المنظّم ✓ ابعتله الكود والباسورد المؤقت دول:',true);
    const box=document.createElement('div');box.className='temp-box';box.id='org-temp-result';
    box.innerHTML='الكود: <code>'+esc(j.org.code)+'</code><br>الباسورد المؤقت: <code>'+esc(j.temp_password)+'</code>'
@@ -1003,8 +1066,9 @@ async function toggleOrg(id,active){await post('/api/a/org/upd',{id,active});awa
 function copyText(t){if(navigator.clipboard)navigator.clipboard.writeText(t).then(()=>alert('اتنسخ ✓'),()=>prompt('انسخ دول:',t));else prompt('انسخ دول:',t);}
 async function resetOrgPw(id){
  const o=S.orgs.find(x=>x.id===id);if(!o)return;
- const typed=CONFIG.apiUrl?(confirm('تصفير باسورد '+o.name+'؟\nهيتولد باسورد مؤقت جديد ويظهر لك مرة واحدة، وجلسات المنظّم الحالية هتتقفل وهيغيّر الباسورد أول دخول.')?'':'null'):prompt('تصفير باسورد '+o.name+'\nاكتب باسورد مؤقت جديد، أو سيبه فاضي وهيتولد تلقائياً.\nجلسات المنظّم الحالية هتتقفل وهيغيّر الباسورد أول دخول.','');
- if(typed===null||typed==='null')return;
+ const typed=prompt('تصفير باسورد '+o.name+'\nاكتب باسورد مؤقت جديد انت اللي بتختاره (6 على الأقل)، وهيظهر لك مرة واحدة عشان تبعتهوله.\nجلسات المنظّم الحالية هتتقفل وهيغيّر الباسورد أول دخول.','');
+ if(typed===null)return;
+ if(typed.trim().length<8){msg('org-msg','اكتب باسورد مؤقت 8 حروف أو أرقام على الأقل.');return;}
  try{const j=await post('/api/a/org/reset-password',{id,temp_password:typed.trim()});await loadAdmin();
   msg('org-msg','اتصفّر باسورد '+o.name+' ✓ ابعتله الباسورد المؤقت ده:',true);
   const box=document.createElement('div');box.className='temp-box';box.id='org-temp-result';
@@ -1044,7 +1108,7 @@ function tabAtt(){
  +'</select></div>'
  +'<div class="total-line">الإجمالي: '+money(S.total)+' · '+S.entries.length+' تسجيل</div>'
  +'<div class="btn-row" style="margin-bottom:14px"><button class="btn" style="flex:1" onclick="downloadCsv()">تنزيل إكسيل</button>'
- +'<button class="btn btn-accent" style="flex:1" onclick="printAtt()">طباعة / PDF</button>'
+ +'<button class="btn btn-accent" style="flex:1" onclick="openPrintPicker()">طباعة / PDF</button>'
  +'<button class="btn btn-ghost" style="flex:1" onclick="syncSheet()">الشيت محدّث تلقائياً</button></div>';
  if(!S.entries.length)html+='<div class="empty">مافيش تسجيلات بدلات لسه.</div>';
  else html+='<div class="table-scroll att-scroll"><table class="att-table"><thead><tr><th>الاسم</th><th>اللجنة / الدور</th><th>الفرع</th><th>البدلات</th><th></th></tr></thead><tbody>'
@@ -1060,20 +1124,21 @@ async function delEntry(id){if(!confirm('تحذف تسجيل البدل ده؟ �
  await post('/api/a/att/del',{id});await loadEntries();renderAdmin();}
 async function syncSheet(){try{const j=await post('/api/a/sync');msg('att-admin-msg','التسجيلات بتتكتب في شيت «بدلات المنظمين» على طول، مافيش مزامنة منفصلة ✓',true);}
  catch(e){msg('att-admin-msg',e.message);}}
-function printAtt(){
+function printAtt(cols){
+ cols=(cols&&cols.length)?cols:getReportColumns();
  const camp=S.allCamps.find(c=>String(c.id)===String(S.entryCamp));
  document.getElementById('print-area').innerHTML='<div class="p-head"><div class="p-logo" role="img" aria-label="لوجو الهيدر"></div>'
  +'<div class="p-title"><h2>كامب 48 — بدلات المنظمين'+(camp?' · كامب '+esc(camp.number):'')+'</h2>'
  +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
- +'<table><thead><tr><th>#</th><th>الاسم</th><th>اللجنة</th><th>الدور</th><th>الفرع</th><th>التليفون</th><th>البدلات</th><th>التوقيع</th></tr></thead><tbody>'
- +sortedEntries().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.committee||'')+'</td><td>'+esc(r.committee_role||'')+'</td><td>'+esc(r.branch)+'</td><td>'+esc(r.phone)+'</td><td>'+money(r.allowance_num!=null?r.allowance_num:r.allowances)+'</td><td class="sig"></td></tr>').join('')
+ +'<table><thead><tr>'+cols.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'
+ +sortedEntries().map((r,i)=>'<tr>'+cols.map(c=>'<td'+(c.key==='signature'?' class="sig"':'')+'>'+esc(c.key==='allowances'?money(c.val(r,i)):c.val(r,i))+'</td>').join('')+'</tr>').join('')
  +'</tbody></table><div class="p-total">الإجمالي: '+money(S.total)+' · '+S.entries.length+' منظّم</div>';
  window.print();
 }
 function tabImport(){
  return '<div class="card"><h3 style="margin-bottom:6px">استيراد المنظّمين مرة واحدة</h3>'
- +'<p class="muted" style="margin-bottom:12px">الصق بيانات المنظّمين من إكسيل (كل سطر منظّم، والأعمدة بالترتيب: الكود، الاسم رباعي، اللجنة، الدور، الرقم القومي، التليفون، الباسورد المؤقت اختياري) أو ارفع ملف CSV بنفس الترتيب. الكود ممكن يبقى فاضي ويتولد تلقائياً، والباسورد المؤقت بيتولد من السيرفر دايماً، وبعد الاستيراد هيظهر جدول بالأكواد والباسوردات المؤقتة عشان توزعها — نزّله أو انسخه قبل ما تسيب الصفحة، لأن الباسوردات مش بتتخزن كنص ومش هتظهر تاني.</p>'
+ +'<p class="muted" style="margin-bottom:12px">الصق بيانات المنظّمين من إكسيل (كل سطر منظّم، والأعمدة بالترتيب: الكود، الاسم رباعي، اللجنة، الدور، الرقم القومي، التليفون، الباسورد المؤقت اختياري) أو ارفع ملف CSV بنفس الترتيب. الكود ممكن يبقى فاضي ويتولد تلقائياً، والباسورد المؤقت اللي تكتبه في العمود الأخير هيتستخدم زي ما هو لكل منظّم (ولو سيبته فاضي هيتولد تلقائياً)، وبعد الاستيراد هيظهر جدول بالأكواد والباسوردات المؤقتة عشان توزعها — نزّله أو انسخه قبل ما تسيب الصفحة، لأن الباسوردات مش بتتخزن كنص ومش هتظهر تاني.</p>'
  +'<div class="msg" id="import-msg"></div>'
  +'<div class="field"><textarea id="import-text" rows="8" style="width:100%;border:1.5px solid var(--border);border-radius:14px;padding:12px" placeholder="ORG010\tالاسم رباعي\tاللجنة الفنية\tليدر لجنة\t29801011201234\t01001234567\tباسورد-مؤقت-اختياري"></textarea></div>'
  +'<div class="field"><input type="file" id="import-file" accept=".csv,.txt,.tsv" onchange="readImportFile(this)"></div>'
