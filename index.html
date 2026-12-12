@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>كامب 48 | منظّمين رسالة</title>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" id="theme-color" content="#7a1226">
+<meta name="theme-color" id="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,7 +17,7 @@
 <link rel="dns-prefetch" href="https://script.google.com">
 <link rel="dns-prefetch" href="https://script.googleusercontent.com">
 <script>(function(){try{var t=localStorage.getItem('camp48_theme');if(t!=='light'&&t!=='dark')t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();</script>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%237a1226'/%3E%3Cpath d='M14 18h36M18 24h28M20 24v22M28 24v22M36 24v22M44 24v22M14 50h36' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
 /* ============================================================
    هوية «كامب 48» — مستوحاة من بادج رسالة Organizer
@@ -522,6 +522,15 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 .install-steps li{background:var(--green-soft);border:1px solid var(--soft-border);border-radius:12px;padding:12px 14px;margin:8px 0;line-height:1.9;font-size:15px}
 .install-steps b{color:var(--heading)}
 @media print{.install-btn{display:none!important}}
+.photo-overlay{position:fixed;inset:0;background:rgba(10,14,10,.88);z-index:1200;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:12px}
+.photo-overlay .photo-title{color:#fff;font-weight:700;font-size:18px}
+.photo-overlay .photo-frame{max-width:100%;max-height:78vh;overflow:auto;border-radius:14px;background:#fff;display:flex;align-items:center;justify-content:center;min-width:min(320px,90vw);min-height:200px}
+.photo-overlay img{max-width:100%;max-height:78vh;display:block;cursor:zoom-in;transition:transform .2s}
+.photo-overlay img.zoomed{max-width:none;max-height:none;width:200%;cursor:zoom-out}
+.photo-overlay .photo-hint{color:#dfe8d8;font-size:13px}
+.photo-overlay .photo-close{position:absolute;top:14px;inset-inline-end:14px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#222;font-size:22px;cursor:pointer}
+.photo-overlay .photo-error{color:#b00020;padding:24px;text-align:center;font-weight:600}
+@media print{.photo-overlay{display:none!important}}
 </style></head>
 <body>
 <header class="app-header">
@@ -539,6 +548,7 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 <div id="reset-pw-modal"></div>
 <div id="forgot-modal"></div>
 <div id="install-modal"></div>
+<div id="photo-modal"></div>
 <div id="toast" aria-live="polite"></div>
 <button type="button" id="install-btn" class="install-btn" onclick="installApp()" hidden>📱 ثبّت التطبيق</button>
 <button type="button" id="theme-toggle" class="theme-toggle" onclick="toggleTheme()" aria-pressed="false" aria-label="تفعيل الوضع الداكن"><span class="theme-icon" aria-hidden="true">🌙</span><span class="theme-label">الوضع الداكن</span></button>
@@ -641,7 +651,7 @@ function codeForId(id){return ORG_CODES[id]||(S.user&&String(S.user.id)===String
 function truthy(v){return !(v===false||v===0||v===''||v===null||v===undefined||String(v).trim()==='0'||String(v).trim()==='لا'||String(v).trim().toLowerCase()==='false');}
 function normCamp(c){return{id:String(c.no),number:String(c.no),label:c.desc||'',day:c.date||'',active:truthy(c.open)?1:0,row:c.row};}
 function normOrg(o){return{id:orgId(o.code),code:o.code,name:o.name,committee:o.committee,committee_role:o.role,
- nat_id:o.nationalId,phone:normPhone(o.phone),email:o.email||'',front_file:o.hasFront?'1':'',back_file:o.hasBack?'1':'',
+ nat_id:o.nationalId,phone:normPhone(o.phone),email:o.email||'',front_file:truthy(o.hasFront)?'1':'',back_file:truthy(o.hasBack)?'1':'',
  active:truthy(o.active)?1:0,att_count:0,has_password:true,must_change_password:null,
  idStatus:o.idStatus||'none',idNote:o.idNote||''};}
 function normEntry(e){return{id:e.row,camp_id:String(e.camp),camp_no:String(e.camp),code:e.code,name:e.name,
@@ -654,7 +664,7 @@ function normMe(j){
   user:{id:0,code:'admin',name:'مدير النظام',must_change_password:!!me.mustChange},
   camps,att:[],branches:me.branches||[]});
  const user={id:orgId(me.code),code:me.code,name:me.name,committee:me.committee,committee_role:me.role,
-  nat_id:me.nationalId,phone:normPhone(me.phone),email:me.email||'',front_file:me.hasFront?'1':'',back_file:me.hasBack?'1':'',
+  nat_id:me.nationalId,phone:normPhone(me.phone),email:me.email||'',front_file:truthy(me.hasFront)?'1':'',back_file:truthy(me.hasBack)?'1':'',
   must_change_password:!!me.mustChange,idStatus:me.idStatus||'none',idNote:me.idNote||''};
  return Object.assign({},j,{admin:false,must_change_password:!!me.mustChange,user,
   camps:me.mustChange?[]:camps,att:me.mustChange?[]:(me.myEntries||[]).map(normEntry),branches:me.branches||[]});
@@ -691,7 +701,7 @@ async function callApi(action,payload){
    return normMe(j);
   }
   case 'photo':return normMe(await rawLive('photo',{side:payload.side,dataUrl:payload.data}));
-  case 'photoView':return rawLive('photoView',{code:codeForId(payload.id),side:payload.side});
+  case 'photoView':{const j=await rawLive('photoView',{code:payload.code||codeForId(payload.id),side:payload.side});return{ok:true,dataUrl:normPhoto(j)};}
   case 'att':return normMe(await rawLive('att',{camp:String(payload.camp_id),branch:payload.branch,
     allowances:Number(String(payload.allowances==null?'':payload.allowances).replace(/[^\d.]/g,'')),signature:''}));
   case 'aOrgs':{
@@ -791,14 +801,46 @@ async function post(path,body){
   default:throw new Error('طلب مش معروف.');
  }
 }
-async function viewPhoto(id,side){
- try{
-  const j=await callApi('photoView',{id,side});
-  const w=window.open('','_blank');
-  if(w)w.document.write('<title>صورة البطاقة</title><img src="'+j.dataUrl+'" style="max-width:100%">');
-  else alert('المتصفح منع فتح نافذة جديدة، اسمح بالنوافذ المنبثقة وحاول تاني.');
- }catch(e){alert(e.message);}
+function normPhoto(j){
+ if(!j)return '';
+ if(typeof j==='string')return normPhoto({dataUrl:j});
+ let v=j.dataUrl||j.data_url||j.photo||j.url||j.image||j.src||j.base64||j.data||'';
+ if(v&&typeof v==='object')return normPhoto(v);
+ v=String(v||'').trim();
+ if(!v)return '';
+ if(/^data:image\//i.test(v)||/^https?:\/\//i.test(v)||v.startsWith('blob:'))return v;
+ if(/^[A-Za-z0-9+/=\s]+$/.test(v)&&v.length>100)return 'data:image/jpeg;base64,'+v.replace(/\s/g,'');
+ return v;
 }
+function closePhoto(){const m=document.getElementById('photo-modal');if(m)m.innerHTML='';document.removeEventListener('keydown',photoEsc);}
+function photoEsc(e){if(e.key==='Escape')closePhoto();}
+async function viewPhoto(id,side,btn){
+ const label=side==='back'?'ضهر البطاقة':'وش البطاقة';
+ const code=(typeof id==='string'&&!/^\d+$/.test(id))?id:codeForId(id);
+ const m=document.getElementById('photo-modal');
+ if(btn)setBusy(btn,'جاري التحميل...');
+ toastLoading('جاري تحميل '+label+'...');
+ if(m){m.innerHTML='<div class="photo-overlay" onclick="if(event.target===this)closePhoto()">'
+  +'<button class="photo-close" onclick="closePhoto()" aria-label="إغلاق">✕</button>'
+  +'<div class="photo-title">🪪 '+label+'</div>'
+  +'<div class="photo-frame" id="photo-frame"><span class="spinner"></span>&nbsp;جاري تحميل الصورة…</div>'
+  +'<div class="photo-hint">دوس على الصورة للتكبير والتصغير</div></div>';
+  document.addEventListener('keydown',photoEsc);}
+ try{
+  if(!code)throw new Error('مش عارف أحدد المنظّم، حدّث الصفحة وحاول تاني.');
+  const j=await callApi('photoView',{id,code,side});
+  const src=normPhoto(j);
+  if(!src)throw new Error('السيرفر ما رجّعش صورة للبطاقة دي.');
+  const frame=document.getElementById('photo-frame');
+  if(frame)frame.innerHTML='<img alt="'+label+'" src="'+src+'" onclick="this.classList.toggle(\'zoomed\')" onerror="photoImgError()">';
+  toastOk('تم تحميل '+label+' ✓');
+ }catch(e){
+  const frame=document.getElementById('photo-frame');
+  if(frame)frame.innerHTML='<div class="photo-error">⚠️ '+esc(e.message||'حصل خطأ في تحميل الصورة.')+'</div>';
+  toastError(e.message||'حصل خطأ في تحميل الصورة.');
+ }finally{clearBusy(btn);}
+}
+function photoImgError(){const f=document.getElementById('photo-frame');if(f)f.innerHTML='<div class="photo-error">⚠️ الصورة وصلت بصيغة مش مدعومة، جرّب تاني أو ارجع للجنة المعلومات.</div>';toastError('الصورة وصلت بصيغة مش مدعومة.');}
 /* ترتيب الفروع في التقرير: الأبعد عن القاهرة الأول ثم الأقرب */
 const BRANCH_ORDER=['أسوان','كوم أمبو','إدفو','أرمنت','إسنا','الأقصر','قنا','نجع حمادي','سوهاج','أسيوط','المنيا','بني سويف','الفيوم','الجيزة','القاهرة'];
 /* تطبيع اسم الفرع للمقارنة بس (القيمة المكتوبة بتتخزن زي ما هي):
@@ -1044,7 +1086,7 @@ async function mockApi(action,p){
    mockSave(db);return{ok:true,user:mockOrgView(o)};
   }
   case 'photoView':{
-   const o=db.orgs.find(x=>x.id===Number(p.id));
+   const o=db.orgs.find(x=>x.code===p.code||x.id===Number(p.id));
    if(!o)fail('المنظّم ده مش موجود.');
    const viewer=myOrg();const canReview=sess.admin||(viewer&&viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||''));
    if(!canReview&&sess.code!==o.code)fail('ممنوع تشوف صورة حد تاني.');
@@ -1160,7 +1202,7 @@ async function mockApi(action,p){
   }
   case 'aOrgUpd':{
    needAdmin();
-   const o=db.orgs.find(x=>x.id===Number(p.id));
+   const o=db.orgs.find(x=>x.code===p.code||x.id===Number(p.id));
    if(!o)fail('المنظّم ده مش موجود.');
    if(p.del){db.orgs=db.orgs.filter(x=>x!==o);
     Object.keys(db.sessions).forEach(t=>{if(db.sessions[t].code===o.code)delete db.sessions[t];});
@@ -1175,7 +1217,7 @@ async function mockApi(action,p){
   }
   case 'aOrgReset':{
    needAdmin();
-   const o=db.orgs.find(x=>x.id===Number(p.id));
+   const o=db.orgs.find(x=>x.code===p.code||x.id===Number(p.id));
    if(!o)fail('المنظّم ده مش موجود.');
    const temp=String(p.temp_password||'').trim()||genTempPw();
    if(temp.length<8)fail('الباسورد المؤقت لازم يكون 8 على الأقل.');
@@ -1391,8 +1433,8 @@ function idReviewCard(o,actions){
   +'<br>التليفون: '+esc(o.phone||'—')+' · الإيميل: '+esc(o.email||'مش مسجل')+' · '+idStatusBadge(o.idStatus)
   +(o.idStatus==='rejected'&&o.idNote?'<br>سبب الرفض: '+esc(o.idNote):'')+'</div>'
   +'<div class="actions">'
-  +(o.front_file?'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="viewPhoto('+o.id+',\'front\')">وش البطاقة</button>':'')
-  +(o.back_file?'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="viewPhoto('+o.id+',\'back\')">ضهر البطاقة</button>':'')
+  +(o.front_file?'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="viewPhoto(\''+esc(o.code)+'\',\'front\',this)">وش البطاقة</button>':'')
+  +(o.back_file?'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="viewPhoto(\''+esc(o.code)+'\',\'back\',this)">ضهر البطاقة</button>':'')
   +(actions?'<button class="btn btn-sm" style="width:auto" onclick="doIdReview(\''+esc(o.code)+'\',true,this)">✅ اعتماد</button>'
    +'<button class="btn btn-danger btn-sm" style="width:auto" onclick="doIdReview(\''+esc(o.code)+'\',false,this)">❌ رفض</button>':'')
   +'</div></div>';
@@ -1419,7 +1461,7 @@ function idBox(side,label,file){
  const done=!!file;
  return '<div class="id-box'+(done?' done':'')+'"><div style="font-size:30px">'+(done?'✅':'🪪')+'</div><b>'+label+'</b>'
  +'<div class="id-status '+(done?'ok':'no')+'">'+(done?'اترفعت ✓':'لسه ما اترفعتش')+'</div>'
- +(done?'<div style="margin:8px 0"><button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="viewPhoto('+S.user.id+',\''+side+'\')">عرض الصورة</button></div>':'')
+ +(done?'<div style="margin:8px 0"><button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="viewPhoto(\''+esc(S.user.code)+'\',\''+side+'\',this)">عرض الصورة</button></div>':'')
  +'<label class="btn btn-ghost btn-sm" style="cursor:pointer">'+(done?'استبدال الصورة':'رفع صورة')
  +'<input type="file" accept="image/*" class="hidden" onchange="uploadId(\''+side+'\',this)"></label></div>';
 }
@@ -1715,8 +1757,8 @@ function tabOrgs(){
   +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')
   +'<br>القومي: '+esc(o.nat_id||'—')+' · التليفون: '+esc(o.phone||'—')
   +'<br>الإيميل: '+(o.email?esc(o.email):'مش مسجل')
-  +'<br>البطاقة: '+(o.front_file?'<a href="#" onclick="viewPhoto('+o.id+',\'front\');return false">وش ✓</a>':'وش ✗')+' / '
-  +(o.back_file?'<a href="#" onclick="viewPhoto('+o.id+',\'back\');return false">ضهر ✓</a>':'ضهر ✗')
+  +'<br>البطاقة: '+(o.front_file?'<a href="#" onclick="viewPhoto(\''+esc(o.code)+'\',\'front\');return false">وش ✓</a>':'وش ✗')+' / '
+  +(o.back_file?'<a href="#" onclick="viewPhoto(\''+esc(o.code)+'\',\'back\');return false">ضهر ✓</a>':'ضهر ✗')
   +' · تسجيلات: '+o.att_count+' · '+(o.active?'شغال':'موقوف')+'<br>'+idStatusBadge(o.idStatus)
   +(o.idStatus==='rejected'&&o.idNote?' · سبب الرفض: '+esc(o.idNote):'')
   +'<br><span class="pw-status">'+(!o.has_password?'⚠️ مافيش باسورد — اعمل ريست باسورد':o.must_change_password===null?'🔑 الباسورد موجود':o.must_change_password?'🔑 لسه بالباسورد المؤقت':'✅ الباسورد متفعّل')+'</span></div>'
