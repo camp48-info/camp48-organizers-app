@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>كامب 48 | منظّمين رسالة</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" id="theme-color" content="#7a1226">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="كامب 48">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
 <link rel="dns-prefetch" href="https://script.google.com">
@@ -500,6 +507,21 @@ html[data-theme="dark"] .login-photo{border-color:rgba(255,255,255,.22)}
 html[data-theme="dark"] .toast-ok{background:#3f6d1e}
 html[data-theme="dark"] .toast-error{background:#a52a22}
 @media print{.theme-toggle{display:none!important}html{color-scheme:light}}
+
+/* ---------- زر تثبيت التطبيق (PWA) ---------- */
+.install-btn{
+  position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:10001;
+  display:inline-flex;align-items:center;gap:7px;min-height:48px;padding:10px 16px;
+  border:1.5px solid #7a1226;border-radius:999px;background:#7a1226;color:#fff;
+  font-family:inherit;font-size:14px;font-weight:900;box-shadow:0 10px 26px rgba(0,0,0,.22);cursor:pointer;
+  transition:transform .12s,background .18s,color .18s;
+}
+.install-btn:active{transform:scale(.96)}
+.install-btn[hidden]{display:none!important}
+.install-steps{margin:12px 0;padding:0;list-style:none}
+.install-steps li{background:var(--green-soft);border:1px solid var(--soft-border);border-radius:12px;padding:12px 14px;margin:8px 0;line-height:1.9;font-size:15px}
+.install-steps b{color:var(--heading)}
+@media print{.install-btn{display:none!important}}
 </style></head>
 <body>
 <header class="app-header">
@@ -516,7 +538,9 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 <div id="col-picker"></div>
 <div id="reset-pw-modal"></div>
 <div id="forgot-modal"></div>
+<div id="install-modal"></div>
 <div id="toast" aria-live="polite"></div>
+<button type="button" id="install-btn" class="install-btn" onclick="installApp()" hidden>📱 ثبّت التطبيق</button>
 <button type="button" id="theme-toggle" class="theme-toggle" onclick="toggleTheme()" aria-pressed="false" aria-label="تفعيل الوضع الداكن"><span class="theme-icon" aria-hidden="true">🌙</span><span class="theme-label">الوضع الداكن</span></button>
 <script>
 "use strict";
@@ -1925,6 +1949,62 @@ async function saveSettings(e){e.preventDefault();
  }catch(err){clearBusy(btn);showMsg('set-msg',err.message);toastError(err.message);}
  return false;}
 async function testGoogle(){toastLoading('جاري اختبار الاتصال...');try{await post('/api/a/test');showMsg('set-msg','الاتصال بجوجل شغال ✓',true);toastOk('الاتصال بجوجل شغال ✓');}catch(e){showMsg('set-msg',e.message);toastError(e.message);}}
+/* ===== تثبيت التطبيق (PWA) ===== */
+let deferredInstallPrompt=null;
+function isStandaloneApp(){
+  try{
+    return window.matchMedia('(display-mode: standalone)').matches
+      || window.matchMedia('(display-mode: fullscreen)').matches
+      || window.matchMedia('(display-mode: minimal-ui)').matches
+      || window.navigator.standalone===true;
+  }catch(e){return false;}
+}
+function updateInstallBtn(){
+  const btn=document.getElementById('install-btn');
+  if(btn)btn.hidden=isStandaloneApp();
+}
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault();
+  deferredInstallPrompt=e;
+  updateInstallBtn();
+});
+window.addEventListener('appinstalled',()=>{
+  deferredInstallPrompt=null;
+  updateInstallBtn();
+  closeInstallHelp();
+  toastOk('اتثبّت التطبيق ✓ هتلاقيه على الشاشة الرئيسية');
+});
+async function installApp(){
+  if(deferredInstallPrompt){
+    const promptEvent=deferredInstallPrompt;
+    deferredInstallPrompt=null;
+    try{
+      promptEvent.prompt();
+      const choice=await promptEvent.userChoice;
+      if(choice&&choice.outcome==='accepted')updateInstallBtn();
+    }catch(e){showInstallHelp();}
+    return;
+  }
+  showInstallHelp();
+}
+function showInstallHelp(){
+  const ua=navigator.userAgent||'';
+  const isIOS=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+  const android='<li><b>أندرويد (كروم):</b> دوس على ⋮ فوق، وبعدين «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، وبعدين «تثبيت».</li>';
+  const ios='<li><b>آيفون (سفاري):</b> دوس على زر المشاركة ⬆️ تحت، وبعدين «إضافة إلى الشاشة الرئيسية»، وبعدين «إضافة».</li>';
+  document.getElementById('install-modal').innerHTML='<div class="col-picker-overlay" onclick="if(event.target===this)closeInstallHelp()">'
+   +'<div class="col-picker-card" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق">'
+   +'<h3>📱 ثبّت التطبيق</h3>'
+   +'<p style="margin:0;line-height:1.8">ثبّت «كامب 48» على موبايلك عشان يفتح زي التطبيقات على طول من الشاشة الرئيسية:</p>'
+   +'<ul class="install-steps">'+(isIOS?ios+android:android+ios)+'</ul>'
+   +'<div class="btn-row"><button type="button" class="btn" style="flex:1" onclick="closeInstallHelp()">تمام</button></div>'
+   +'</div></div>';
+}
+function closeInstallHelp(){const m=document.getElementById('install-modal');if(m)m.innerHTML='';}
+updateInstallBtn();
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1')){
+  window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{});});
+}
 boot();
 
 </script></body></html>
