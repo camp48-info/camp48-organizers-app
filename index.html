@@ -442,11 +442,15 @@ async function viewPhoto(id,side){
   else alert('المتصفح منع فتح نافذة جديدة، اسمح بالنوافذ المنبثقة وحاول تاني.');
  }catch(e){alert(e.message);}
 }
+/* ترتيب الفروع في التقرير: الأبعد عن القاهرة الأول ثم الأقرب */
+const BRANCH_ORDER=['أسوان','كوم أمبو','إدفو','أرمنت','إسنا','الأقصر','قنا','نجع حمادي','سوهاج','أسيوط','المنيا','بني سويف','الفيوم','الجيزة','القاهرة'];
+function branchRank(b){const s=String(b||'').trim();const i=BRANCH_ORDER.findIndex(x=>s.includes(x));return i<0?BRANCH_ORDER.length:i;}
+function sortedEntries(){return [...(S.entries||[])].sort((a,b)=>branchRank(a.branch)-branchRank(b.branch)||String(a.branch||'').localeCompare(String(b.branch||''),'ar')||String(a.name||'').localeCompare(String(b.name||''),'ar'));}
 function downloadCsv(){
  const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const camp=(S.allCamps||[]).find(c=>String(c.id)===String(S.entryCamp));
  const head=['#','رقم الكامب','الكود','الاسم','اللجنة','الدور','الفرع','رقم التليفون','البدلات','تاريخ التسجيل','التوقيع'];
- const rows=(S.entries||[]).map((r,i)=>[i+1,r.camp_no,r.code||'',r.name,r.committee||'',r.committee_role||'',r.branch,r.phone,
+ const rows=sortedEntries().map((r,i)=>[i+1,r.camp_no,r.code||'',r.name,r.committee||'',r.committee_role||'',r.branch,r.phone,
    r.allowance_num!=null?r.allowance_num:r.allowances,r.when||'','']);
  const logoVar=getComputedStyle(document.documentElement).getPropertyValue('--report-logo-image').trim()
    ||getComputedStyle(document.documentElement).getPropertyValue('--a3meda-logo-image').trim();
@@ -965,7 +969,7 @@ function printAtt(){
  +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
  +'<table><thead><tr><th>#</th><th>الاسم</th><th>اللجنة</th><th>الدور</th><th>الفرع</th><th>التليفون</th><th>البدلات</th><th>التوقيع</th></tr></thead><tbody>'
- +S.entries.map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.committee||'')+'</td><td>'+esc(r.committee_role||'')+'</td><td>'+esc(r.branch)+'</td><td>'+esc(r.phone)+'</td><td>'+money(r.allowance_num!=null?r.allowance_num:r.allowances)+'</td><td class="sig"></td></tr>').join('')
+ +sortedEntries().map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.name)+'</td><td>'+esc(r.committee||'')+'</td><td>'+esc(r.committee_role||'')+'</td><td>'+esc(r.branch)+'</td><td>'+esc(r.phone)+'</td><td>'+money(r.allowance_num!=null?r.allowance_num:r.allowances)+'</td><td class="sig"></td></tr>').join('')
  +'</tbody></table><div class="p-total">الإجمالي: '+money(S.total)+' · '+S.entries.length+' منظّم</div>';
  window.print();
 }
