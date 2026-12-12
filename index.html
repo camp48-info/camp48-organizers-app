@@ -551,8 +551,47 @@ async function viewPhoto(id,side){
 }
 /* ترتيب الفروع في التقرير: الأبعد عن القاهرة الأول ثم الأقرب */
 const BRANCH_ORDER=['أسوان','كوم أمبو','إدفو','أرمنت','إسنا','الأقصر','قنا','نجع حمادي','سوهاج','أسيوط','المنيا','بني سويف','الفيوم','الجيزة','القاهرة'];
-function branchRank(b){const s=String(b||'').trim();const i=BRANCH_ORDER.findIndex(x=>s.includes(x));return i<0?BRANCH_ORDER.length:i;}
-function sortedEntries(){return [...(S.entries||[])].sort((a,b)=>branchRank(a.branch)-branchRank(b.branch)||String(a.branch||'').localeCompare(String(b.branch||''),'ar')||String(a.name||'').localeCompare(String(b.name||''),'ar'));}
+/* تطبيع اسم الفرع للمقارنة بس (القيمة المكتوبة بتتخزن زي ما هي):
+   شيل التشكيل والتطويل، وحّد أ/إ/آ وة/ه وى/ي، وشيل «ال» من أول كل كلمة والمسافات */
+function branchTokens(b){
+ return String(b||'').trim().replace(/[\u064B-\u0652\u0670\u0640]/g,'')
+  .replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+  .split(/[^\u0600-\u06FFa-zA-Z0-9]+/).filter(Boolean)
+  .map(w=>w.replace(/^ال/,''));
+}
+function branchKey(b){return branchTokens(b).join('');}
+const BRANCH_KEYS=BRANCH_ORDER.map(branchKey);
+function branchRank(b){
+ const toks=branchTokens(b),key=toks.join('');
+ if(!key)return BRANCH_ORDER.length;
+ for(let i=0;i<BRANCH_ORDER.length;i++){
+  const bt=branchTokens(BRANCH_ORDER[i]);
+  if(key===BRANCH_KEYS[i])return i;
+  /* تسلسل كلمات الفرع موجود جوه المكتوب: «فرع أسوان» / «القاهرة الجديدة» */
+  for(let j=0;j+bt.length<=toks.length;j++)
+   if(bt.every((w,k)=>toks[j+k]===w))return i;
+ }
+ return BRANCH_ORDER.length;
+}
+/* كل فرع تحت بعضه: الأبعد عن القاهرة الأول، والمجهول بعد المعروف أبجدياً، وجوّه الفرع الأسماء أبجدياً */
+function sortedEntries(){return [...(S.entries||[])].sort((a,b)=>{
+ const ra=branchRank(a.branch),rb=branchRank(b.branch);
+ if(ra!==rb)return ra-rb;
+ if(ra>=BRANCH_ORDER.length){const c=branchKey(a.branch).localeCompare(branchKey(b.branch),'ar');if(c)return c;}
+ return String(a.name||'').localeCompare(String(b.name||''),'ar');
+});}
+/* اقتراحات خانة الفرع الحرة: الفروع المعروفة + فروع الإعدادات + فروع اتكتبت قبل كده */
+function branchSuggestions(){
+ const seen=new Set(),out=[];
+ const add=v=>{v=String(v||'').trim();if(!v)return;
+  if(['الفرع الأول','الفرع الثاني','الفرع الثالث'].includes(v))return;
+  const k=branchKey(v);if(seen.has(k))return;seen.add(k);out.push(v);};
+ BRANCH_ORDER.forEach(add);
+ (S.branches||[]).forEach(add);
+ (S.entries||[]).forEach(r=>add(r.branch));
+ (S.att||[]).forEach(r=>add(r.branch));
+ return out;
+}
 
 /* ===== اختيار أعمدة التقرير (طباعة + إكسيل) ===== */
 const REPORT_COLUMNS=[
@@ -940,8 +979,8 @@ function renderOrg(){
    +open.map(c=>'<option value="'+c.id+'">'+esc(campTitle(c))+'</option>').join('')+'</select></div>'
    +'<div class="field"><label>الاسم</label><input id="att-name" required value="'+esc(u.name)+'"></div>'
    +'<div class="field"><label>رقم التليفون</label><input id="att-phone" required inputmode="tel" value="'+esc(u.phone||'')+'"></div>'
-   +'<div class="field"><label>الفرع</label><select id="att-branch" required>'
-   +(S.branches.length?S.branches.map(b=>'<option value="'+esc(b)+'">'+esc(b)+'</option>').join(''):'<option value="">مافيش فروع متظبطة — كلّم الأدمن</option>')+'</select></div>'
+   +'<div class="field"><label>الفرع (اكتب فرعك بنفسك)</label><input id="att-branch" type="text" required list="branch-list" autocomplete="off" placeholder="مثال: سوهاج" value="'+esc(S.att.length?S.att[S.att.length-1].branch||'':'')+'">'
+   +'<datalist id="branch-list">'+branchSuggestions().map(b=>'<option value="'+esc(b)+'"></option>').join('')+'</datalist></div>'
    +'<div class="field"><label>البدلات (جنيه)</label><input id="att-allow" required inputmode="decimal" placeholder="مثال: 500"></div>'
    +'<button class="btn" id="att-btn">تسجيل الحضور والبدلات</button></form>';
  }
@@ -977,10 +1016,12 @@ async function uploadId(side,input){
  catch(e){msg('id-msg',e.message);}
 }
 async function submitAtt(e){e.preventDefault();
+ const branch=document.getElementById('att-branch').value.trim();
+ if(!branch){msg('att-msg','اكتب فرعك.');document.getElementById('att-branch').focus();return false;}
  const btn=document.getElementById('att-btn');btn.disabled=true;
  try{await post('/api/att',{camp_id:document.getElementById('att-camp').value,
-   name:document.getElementById('att-name').value,phone:document.getElementById('att-phone').value,
-   branch:document.getElementById('att-branch').value,allowances:document.getElementById('att-allow').value});
+   name:document.getElementById('att-name').value.trim(),phone:document.getElementById('att-phone').value.trim(),
+   branch,allowances:document.getElementById('att-allow').value});
   const j=await api('/api/me');S.att=j.att;S.camps=j.camps;renderOrg();msg('att-msg','اتسجل حضورك وبدلاتك بنجاح ✓',true);}
  catch(err){btn.disabled=false;msg('att-msg',err.message);}
  return false;
@@ -1112,7 +1153,7 @@ function tabAtt(){
  +'<button class="btn btn-ghost" style="flex:1" onclick="syncSheet()">الشيت محدّث تلقائياً</button></div>';
  if(!S.entries.length)html+='<div class="empty">مافيش تسجيلات بدلات لسه.</div>';
  else html+='<div class="table-scroll att-scroll"><table class="att-table"><thead><tr><th>الاسم</th><th>اللجنة / الدور</th><th>الفرع</th><th>البدلات</th><th></th></tr></thead><tbody>'
-  +S.entries.map(r=>'<tr><td><b>'+esc(r.name)+'</b><div class="muted">كامب '+esc(r.camp_no)+' · '+esc(r.code||'')+'<br><span class="phone-num">'+esc(r.phone)+'</span><br>'+esc(r.when||'')+'</div></td>'
+  +sortedEntries().map(r=>'<tr><td><b>'+esc(r.name)+'</b><div class="muted">كامب '+esc(r.camp_no)+' · '+esc(r.code||'')+'<br><span class="phone-num">'+esc(r.phone)+'</span><br>'+esc(r.when||'')+'</div></td>'
    +'<td>'+dot(r.committee)+' '+esc(r.committee||'—')+'<br>'+roleBadge(r.committee_role)+'</td>'
    +'<td>'+esc(r.branch)+'</td><td class="allow-cell"><b>'+money(r.allowance_num!=null?r.allowance_num:r.allowances)+'</b></td>'
    
