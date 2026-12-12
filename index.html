@@ -276,18 +276,22 @@ body.login-mode{
 .stat .n{font-size:19px;font-weight:900;color:var(--charcoal);line-height:1.3;white-space:nowrap}
 .stat .l{font-size:12px;font-weight:800;color:var(--text-muted);margin-top:2px}
 
-/* ---------- تبويبات الأدمن ---------- */
+/* ---------- التبويبات ---------- */
 .tabs{
-  display:flex;gap:4px;margin-bottom:16px;background:rgba(255,255,255,.92);
-  border:1px solid var(--border);border-radius:16px;padding:5px;box-shadow:var(--shadow-sm);
-  overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%;
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:5px;margin-bottom:16px;
+  background:rgba(255,255,255,.92);border:1px solid var(--border);border-radius:16px;padding:5px;
+  box-shadow:var(--shadow-sm);max-width:100%;box-sizing:border-box;
 }
-.tabs::-webkit-scrollbar{display:none}
 .tabs button{
-  flex:1 1 0;min-width:0;min-height:46px;border:none;background:transparent;padding:10px 2px;border-radius:12px;
-  font-size:13.5px;font-weight:900;color:var(--text-muted);transition:background .18s,color .18s;white-space:nowrap;
+  min-width:0;min-height:46px;border:none;background:transparent;padding:9px 4px;border-radius:12px;
+  font-size:13px;font-weight:900;line-height:1.35;color:var(--text-muted);
+  transition:background .18s,color .18s;white-space:normal;overflow-wrap:anywhere;cursor:pointer;
 }
 .tabs button.active{background:linear-gradient(180deg,#3c4657,var(--charcoal));color:#fff;box-shadow:0 6px 14px rgba(47,53,66,.28)}
+@media (max-width:600px){
+  .tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px}
+  .tabs button{font-size:12px;padding:8px 2px;min-height:44px}
+}
 
 /* ---------- قوائم وجداول ---------- */
 .list-item{
@@ -843,7 +847,7 @@ async function mockApi(action,p){
   if(o&&o.email){const temp=genTempPw();o.password=temp;o.mustChange=true;
    Object.keys(db.sessions).forEach(t=>{if(db.sessions[t].code===o.code)delete db.sessions[t];});
    mockSave(db);return{ok:true,mock_temp:temp,mock_email:o.email};}
-  return{ok:true};
+  fail('الإيميل ده مش مسجل عندنا، ارجع للجنة المعلومات.');
  }
  needAuth();
  if(action==='logout'){delete db.sessions[TOKEN];mockSave(db);return{ok:true};}
@@ -1115,7 +1119,7 @@ function openForgot(){
  document.getElementById('forgot-modal').innerHTML='<div class="col-picker-overlay" onclick="if(event.target===this)closeForgot()">'
   +'<div class="col-picker-card" role="dialog" aria-modal="true" aria-label="نسيت الباسورد">'
   +'<h3>🔑 نسيت الباسورد؟</h3>'
-  +'<p class="muted" style="margin-bottom:12px">اكتب الكود أو الإيميل الإلكتروني المسجل عند الأدمن، وهنبعتلك باسورد مؤقت على الإيميل.</p>'
+  +'<p class="muted" style="margin-bottom:12px">اكتب الكود أو نفس الإيميل الإلكتروني المسجل عندنا، وهنبعت الباسورد المؤقت على الإيميل المسجل بس. لو كتبت إيميل تاني مش هيتبعت حاجة ولازم ترجع للجنة المعلومات.</p>'
   +'<div class="msg" id="forgot-msg"></div>'
   +'<form onsubmit="return doForgot(event)"><div class="field"><label>الكود أو الإيميل الإلكتروني</label>'
   +'<input id="forgot-input" required autocomplete="username" placeholder="ORG001 أو name@example.com" value="'+esc((document.getElementById('code')||{}).value||'')+'"></div>'
@@ -1127,10 +1131,10 @@ function closeForgot(){const m=document.getElementById('forgot-modal');if(m)m.in
 async function doForgot(e){e.preventDefault();
  const btn=document.getElementById('forgot-btn');setBusy(btn,'جاري الإرسال...');
  try{const j=await callApi('forgotPassword',{codeOrEmail:val('forgot-input').trim()});
-  let text='لو البيانات صح هيوصلك إيميل بالباسورد المؤقت، ادخل بيه وهيطلب تغييره.';
+  let text='تم إرسال باسورد مؤقت على إيميلك المسجل عندنا، ادخل بيه وهيطلب تغييره على طول.';
   if(j&&j.mock_temp)text+=' (وضع تجريبي: الباسورد المؤقت '+j.mock_temp+' اتبعت لـ '+j.mock_email+')';
-  msg('forgot-msg',text,true);clearBusy(btn);btn.textContent='ابعت الباسورد المؤقت';
- }catch(err){clearBusy(btn);btn.textContent='ابعت الباسورد المؤقت';msg('forgot-msg',err.message);}
+  msg('forgot-msg',text,true);toastOk('تم إرسال الباسورد المؤقت على إيميلك المسجل ✓');clearBusy(btn);btn.textContent='ابعت الباسورد المؤقت';
+ }catch(err){clearBusy(btn);btn.textContent='ابعت الباسورد المؤقت';msg('forgot-msg',err.message);toastError(err.message);}
  return false;
 }
 async function doLogin(e){e.preventDefault();
