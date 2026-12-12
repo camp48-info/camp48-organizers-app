@@ -366,6 +366,19 @@ textarea{font-family:inherit;font-size:15px}
 .col-picker-grid label{display:flex;align-items:center;gap:8px;background:var(--green-soft,#eef6e6);border:1px solid #d7e6bc;border-radius:12px;padding:11px 12px;font-weight:700;cursor:pointer}
 .col-picker-grid input{width:19px;height:19px;accent-color:var(--green,#3f7d2c)}
 @media print{.col-picker-overlay{display:none!important}}
+/* ---------- تقييمات الكامب ---------- */
+.eval-crit{margin:10px 0}
+.eval-crit .cl{font-weight:900;font-size:14px;margin-bottom:6px;color:var(--charcoal)}
+.eval-stars{display:flex;gap:6px}
+.eval-stars button{flex:1;min-height:46px;border:1.5px solid var(--border);background:#fff;border-radius:12px;font-size:19px;color:#c9c9c9;cursor:pointer}
+.eval-stars button.on{background:#fff8e6;border-color:#d9a400;color:#e8a400}
+.eval-badge{display:inline-block;background:var(--success-soft);color:var(--success);border-radius:20px;padding:3px 11px;font-size:12.5px;font-weight:900}
+.eval-avg{font-weight:900;color:var(--green-dark)}
+.eval-progress{height:12px;background:var(--surface-muted);border:1px solid var(--border);border-radius:20px;overflow:hidden;margin:8px 0 14px}
+.eval-progress div{height:100%;background:linear-gradient(90deg,var(--green),var(--green-deep));transition:width .3s}
+.eval-notes{width:100%;border:1.5px solid var(--border);border-radius:14px;padding:11px 12px;font-family:inherit;font-size:15px;box-sizing:border-box}
+.eval-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:14px}
+.eval-sum .info-item{text-align:center}
 </style></head>
 <body>
 <header class="app-header">
@@ -385,7 +398,7 @@ textarea{font-family:inherit;font-size:15px}
 const COMMITTEES=['اللجنة الفنية','لجنة HR','لجنة المعلومات','لجنة PR','لجنة المطعم','لجنة الخدمات','لجنة الطوابير','لجنة القاعات','لجنة الميديا'];
 const ROLES=['ليدر لجنة','عضو لجنة'];
 const app=document.getElementById('app');
-let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:''};
+let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalLoading:false,evalError:''};
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number(n||0).toLocaleString('ar-EG')+' جنيه';
 const dot=c=>'<span class="dot dot-'+Math.max(0,COMMITTEES.indexOf(c))+'"></span>';
@@ -505,6 +518,12 @@ async function callApi(action,payload){
   case 'aAttDel':return rawLive('aAttDel',{row:payload.id});
   case 'aSettings':return rawLive('aSettings',{branches:payload.branches||[]});
   case 'aTest':return rawLive('aTest');
+  case 'evalList':{const j=await rawLive('evalList');
+   return Object.assign({},j,{camps:(j.camps||[]).map(normCamp),members:(j.members||[]).map(normOrg),
+    hrEvals:j.hrEvals||[],canSeeHr:!!j.canSeeHr});}
+  case 'evalSave':return rawLive('evalSave',{camp:String(payload.camp),code:payload.code,
+   commitment:Number(payload.commitment),cooperation:Number(payload.cooperation),
+   performance:Number(payload.performance),initiative:Number(payload.initiative),notes:payload.notes||''});
   default:return rawLive(action,payload);
  }
 }
@@ -682,15 +701,30 @@ function mockSeed(){
    {id:2,code:'ORG001',name:'أحمد محمد علي حسن',committee:'اللجنة الفنية',committee_role:'ليدر لجنة',
     nat_id:'29801011234567',phone:'01001234567',front_file:'',back_file:'',password:'temp1234',mustChange:true,active:1},
    {id:3,code:'ORG002',name:'سارة خالد محمود إبراهيم',committee:'لجنة الميديا',committee_role:'عضو لجنة',
-    nat_id:'30005151234568',phone:'01112345678',front_file:'',back_file:'',password:'sara2026',mustChange:false,active:1}
+    nat_id:'30005151234568',phone:'01112345678',front_file:'',back_file:'',password:'sara2026',mustChange:false,active:1},
+   {id:4,code:'ORG003',name:'عمر سامي حسن علي',committee:'اللجنة الفنية',committee_role:'عضو لجنة',
+    nat_id:'30102031234569',phone:'01012345678',front_file:'',back_file:'',password:'omar2026',mustChange:false,active:1},
+   {id:5,code:'ORG004',name:'نورهان أحمد سمير محمد',committee:'لجنة HR',committee_role:'ليدر لجنة',
+    nat_id:'29903041234560',phone:'01123456789',front_file:'',back_file:'',password:'nour2026',mustChange:false,active:1},
+   {id:6,code:'ORG005',name:'كريم وليد عادل حسن',committee:'لجنة HR',committee_role:'عضو لجنة',
+    nat_id:'30204051234561',phone:'01234567890',front_file:'',back_file:'',password:'karim2026',mustChange:false,active:1}
   ],
+  evals:[{row:2,camp:'48',code:'ORG003',name:'عمر سامي حسن علي',committee:'اللجنة الفنية',
+   leaderCode:'ORG001',leaderName:'أحمد محمد علي حسن',commitment:5,cooperation:4,performance:4,initiative:3,
+   average:4,notes:'شغل كويس، محتاج يبادر أكتر.',at:'2026-12-20 10:00'},
+   {row:3,camp:'48',code:'ORG005',name:'كريم وليد عادل حسن',committee:'لجنة HR',
+   leaderCode:'ORG004',leaderName:'نورهان أحمد سمير محمد',commitment:4,cooperation:5,performance:4,initiative:4,
+   average:4.25,notes:'متعاون جداً مع الفريق.',at:'2026-12-20 11:00'}],
   camps:[{id:2,number:'48',label:'',day:'2026-12-20',active:1}],
   entries:[],branches:['الفرع الأول','الفرع الثاني','الفرع الثالث'],
   sessions:{},nextId:100
  };
 }
 function mockDb(){
- try{const raw=localStorage.getItem(MOCK_KEY);if(raw)return JSON.parse(raw);}catch(e){}
+ try{const raw=localStorage.getItem(MOCK_KEY);if(raw){const db=JSON.parse(raw);
+  if(!db.evals){const seed=mockSeed();db.evals=seed.evals;
+   seed.orgs.forEach(o=>{if(!db.orgs.some(x=>x.code===o.code))db.orgs.push(o);});mockSave(db);}
+  return db;}}catch(e){}
  const db=mockSeed();mockSave(db);return db;
 }
 function mockSave(db){try{localStorage.setItem(MOCK_KEY,JSON.stringify(db));}catch(e){}}
@@ -787,6 +821,41 @@ async function mockApi(action,p){
     allowance_num:amount,allowances:amount,committee:o.committee,committee_role:o.committee_role,
     when:new Date().toISOString().slice(0,16).replace('T',' '),created:new Date().toISOString().slice(0,16).replace('T',' ')});
    mockSave(db);return{ok:true};
+  }
+  case 'evalList':{
+   const camps=db.camps.map(c=>({row:c.id,no:c.number,desc:c.label||'',date:c.day||'',open:!!c.active}));
+   const memberView=o=>({code:o.code,name:o.name,committee:o.committee,role:o.committee_role,
+    nationalId:o.nat_id,phone:o.phone,hasFront:!!o.front_file,hasBack:!!o.back_file,active:!!o.active});
+   if(sess.admin)return{ok:true,all:true,members:[],evals:db.evals,hrEvals:[],canSeeHr:false,camps};
+   const me=myOrg();
+   if(!me||!/ليدر/.test(me.committee_role||''))fail('التقييمات لليدرز بس.');
+   const isHR=me.committee==='لجنة HR';
+   const canSeeHr=me.committee==='اللجنة الفنية';
+   const members=db.orgs.filter(o=>o.active&&o.committee===me.committee&&o.code!==me.code).map(memberView);
+   return{ok:true,all:isHR,committee:me.committee,members,
+    evals:isHR?db.evals:db.evals.filter(e=>e.leaderCode===me.code),
+    hrEvals:canSeeHr?db.evals.filter(e=>e.committee==='لجنة HR'):[],canSeeHr,camps};
+  }
+  case 'evalSave':{
+   if(sess.admin)fail('الأدمن بيشوف التقييمات بس، التقييم من الليدر.');
+   const me=myOrg();
+   if(!me||!/ليدر/.test(me.committee_role||''))fail('التقييمات لليدرز بس.');
+   const target=db.orgs.find(o=>o.code===p.code&&o.active);
+   if(!target)fail('العضو ده مش موجود.');
+   if(target.committee!==me.committee)fail('تقدر تقيّم أعضاء لجنتك بس.');
+   const camp=db.camps.find(c=>String(c.number)===String(p.camp));
+   if(!camp)fail('الكامب ده مش موجود.');
+   const vals=['commitment','cooperation','performance','initiative'].map(k=>Number(p[k]));
+   if(vals.some(v=>!(v>=1&&v<=5)))fail('قيّم المعايير الأربعة من 1 لـ 5.');
+   const avg=Math.round(vals.reduce((a,b)=>a+b,0)/4*100)/100;
+   const ex=db.evals.find(e=>e.camp===String(p.camp)&&e.code===p.code&&e.leaderCode===me.code);
+   const rec={row:ex?ex.row:db.nextId++,camp:String(p.camp),code:target.code,name:target.name,
+    committee:target.committee,leaderCode:me.code,leaderName:me.name,
+    commitment:vals[0],cooperation:vals[1],performance:vals[2],initiative:vals[3],
+    average:avg,notes:String(p.notes||'').trim(),at:new Date().toISOString().slice(0,16).replace('T',' ')};
+   if(ex)Object.assign(ex,rec);else db.evals.push(rec);
+   mockSave(db);
+   return{ok:true,evals:db.evals.filter(e=>e.leaderCode===me.code)};
   }
   case 'aOrgs':needAdmin();return{ok:true,orgs:db.orgs.map(o=>Object.assign(mockOrgView(o),
     {active:o.active,att_count:db.entries.filter(e=>e.code===o.code).length,has_password:!!o.password}))};
@@ -915,7 +984,7 @@ async function doLogin(e){e.preventDefault();
  catch(err){btn.disabled=false;btn.textContent='دخول';msg('login-msg',err.message);}
  return false;
 }
-async function logout(){try{await post('/api/logout')}catch(e){}S={...S,user:null,admin:false};renderLogin();}
+async function logout(){try{await post('/api/logout')}catch(e){}S={...S,user:null,admin:false,orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalError:''};renderLogin();}
 function pwField(id,label,auto,ph){
  return '<div class="field"><label>'+label+'</label><div class="pw-field"><input id="'+id+'" type="password" autocomplete="'+auto+'" required placeholder="'+(ph||label)+'">'
  +'<button type="button" class="pw-toggle" onclick="togglePw(\''+id+'\',this)">إظهار</button></div></div>';
@@ -960,9 +1029,17 @@ function idBox(side,label,file){
 }
 function renderOrg(){
  const u=S.user;
+ if(isLeader()&&S.orgView==='evals'){
+  app.innerHTML=topbar('⭐ تقييمات الكامب')
+   +'<div class="tabs"><button onclick="S.orgView=\'home\';renderOrg()">بياناتي</button>'
+   +'<button class="active">⭐ تقييمات الكامب</button></div>'+evalSection();
+  return;
+ }
  const registered=new Set(S.att.map(a=>a.camp_id));
  const open=S.camps.filter(c=>!registered.has(c.id));
  let html=topbar('بياناتي');
+ if(isLeader())html+='<div class="tabs"><button class="active">بياناتي</button>'
+  +'<button onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button></div>';
  html+='<div class="card profile-card"><div class="profile-head"><div class="profile-top"><div class="avatar">'+esc((u.name||'؟').trim().charAt(0))+'</div>'
  +'<div><div class="p-name">'+esc(u.name)+'</div><div class="p-code">الكود: <span dir="ltr">'+esc(u.code)+'</span></div></div></div>'
  +'<div class="chips"><span class="chip">'+dot(u.committee)+esc(u.committee||'—')+'</span><span class="chip">'+esc(u.committee_role||'عضو لجنة')+'</span></div></div>'
@@ -1027,6 +1104,154 @@ async function submitAtt(e){e.preventDefault();
  return false;
 }
 
+
+/* ---------- تقييمات الكامب (ليدر اللجنة → ليدر HR) ---------- */
+const EVAL_CRITERIA=[['commitment','الالتزام'],['cooperation','التعاون'],['performance','الأداء'],['initiative','المبادرة']];
+function isLeader(){return !!(S.user&&/ليدر/.test(S.user.committee_role||''));}
+function evalCampNo(c){return String(c.number!=null?c.number:(c.no!=null?c.no:c.id));}
+function evalCamps(){const d=S.evalData;let camps=(d&&d.camps&&d.camps.length)?d.camps:(S.admin?S.allCamps:S.camps);
+ return (camps||[]).map(c=>({no:evalCampNo(c),label:c.label||c.desc||'',day:c.day||c.date||'',active:(c.active!=null?c.active:c.open)}));}
+function defaultEvalCamp(){const camps=evalCamps();if(!camps.length)return '';
+ const open=camps.filter(c=>c.active);const list=open.length?open:camps;
+ return String(list[list.length-1].no);}
+async function loadEval(){
+ if(S.evalLoading)return;S.evalLoading=true;S.evalError='';
+ try{const j=await callApi('evalList');S.evalData=j;
+  if(!S.evalCamp||!evalCamps().some(c=>String(c.no)===String(S.evalCamp)))S.evalCamp=defaultEvalCamp();
+  initEvalDrafts();
+ }catch(e){S.evalError=e.message;}
+ S.evalLoading=false;
+ if(S.admin)renderAdmin();else renderOrg();
+}
+function myEvalFor(code){const d=S.evalData;if(!d)return null;
+ return (d.evals||[]).find(e=>String(e.camp)===String(S.evalCamp)&&e.code===code&&
+  (S.admin||e.leaderCode===(S.user&&S.user.code)))||null;}
+function initEvalDrafts(){const d=S.evalData;if(!d)return;S.evalDraft={};
+ (d.members||[]).forEach(m=>{const ex=myEvalFor(m.code);
+  S.evalDraft[m.code]=ex?{commitment:ex.commitment,cooperation:ex.cooperation,performance:ex.performance,
+   initiative:ex.initiative,notes:ex.notes||''}
+   :{commitment:0,cooperation:0,performance:0,initiative:0,notes:''};});}
+function setEvalScore(code,key,v){if(!S.evalDraft[code])S.evalDraft[code]={notes:''};
+ S.evalDraft[code][key]=v;
+ const box=document.getElementById('eval-stars-'+code+'-'+key);
+ if(box)[...box.children].forEach((b,i)=>b.classList.toggle('on',i<v));
+ const avg=document.getElementById('eval-avg-'+code);
+ if(avg){const vals=EVAL_CRITERIA.map(c=>Number(S.evalDraft[code][c[0]]||0));
+  avg.textContent=vals.every(x=>x>0)?('المتوسط: '+(vals.reduce((a,b)=>a+b,0)/4).toFixed(2)+' / 5'):'';}}
+async function saveEval(code,btn){
+ const d=S.evalDraft[code]||{};
+ const notesEl=document.getElementById('eval-notes-'+code);
+ const payload={camp:String(S.evalCamp),code,commitment:Number(d.commitment||0),
+  cooperation:Number(d.cooperation||0),performance:Number(d.performance||0),
+  initiative:Number(d.initiative||0),notes:notesEl?notesEl.value.trim():''};
+ if(!payload.camp)return msg('eval-msg','اختار الكامب الأول.');
+ if([payload.commitment,payload.cooperation,payload.performance,payload.initiative].some(v=>!(v>=1&&v<=5)))
+  return msg('eval-msg','قيّم المعايير الأربعة (الالتزام، التعاون، الأداء، المبادرة) من 1 لـ 5 الأول.');
+ if(btn)btn.disabled=true;
+ try{const j=await callApi('evalSave',payload);
+  if(S.evalData&&j.evals)S.evalData.evals=S.evalData.all?
+   (S.evalData.evals||[]).filter(e=>e.leaderCode!==(S.user&&S.user.code)).concat(j.evals):j.evals;
+  initEvalDrafts();
+  if(S.admin)renderAdmin();else renderOrg();
+  msg('eval-msg','اتحفظ التقييم ✓ وهيوصل لليدر الـ HR.',true);
+ }catch(e){if(btn)btn.disabled=false;msg('eval-msg',e.message);}
+}
+function evalCampSelect(allOption){
+ const camps=evalCamps();
+ return '<div class="field"><label>الكامب</label><select onchange="S.evalCamp=this.value;initEvalDrafts();'+(S.admin?'renderAdmin()':'renderOrg()')+'">'
+  +(allOption?'<option value="" '+(S.evalCamp===''?'selected':'')+'>كل الكامبات</option>':'')
+  +camps.map(c=>'<option value="'+esc(c.no)+'" '+(String(c.no)===String(S.evalCamp)?'selected':'')+'>كامب '+esc(c.no)
+    +(c.label?' — '+esc(c.label):'')+(c.active?'':' (مقفول)')+'</option>').join('')
+  +'</select></div>';
+}
+function evalMemberCard(m){
+ const d=S.evalDraft[m.code]||{notes:''};const ex=myEvalFor(m.code);
+ const vals=EVAL_CRITERIA.map(c=>Number(d[c[0]]||0));
+ let html='<div class="list-item"><div class="head"><span class="name">'+esc(m.name)+'</span>'
+  +(ex?'<span class="eval-badge">اتقيّم ✓</span>':'')+'</div>'
+  +'<div class="sub">'+roleBadge(m.committee_role||m.role)+' · الكود: <b>'+esc(m.code)+'</b></div>';
+ EVAL_CRITERIA.forEach(c=>{
+  html+='<div class="eval-crit"><div class="cl">'+c[1]+'</div><div class="eval-stars" id="eval-stars-'+esc(m.code)+'-'+c[0]+'">'
+   +[1,2,3,4,5].map(v=>'<button type="button" aria-label="'+c[1]+' '+v+'" class="'+(Number(d[c[0]]||0)>=v?'on':'')
+     +'" onclick="setEvalScore(\''+esc(m.code)+'\',\''+c[0]+'\','+v+')">★</button>').join('')
+   +'</div></div>';});
+ html+='<div class="field" style="margin-top:10px"><label>ملاحظات</label>'
+  +'<textarea class="eval-notes" id="eval-notes-'+esc(m.code)+'" rows="2" placeholder="ملاحظاتك على العضو في الكامب ده (اختياري)">'+esc(d.notes||'')+'</textarea></div>'
+  +'<div class="btn-row" style="align-items:center"><span class="eval-avg" id="eval-avg-'+esc(m.code)+'">'
+  +(vals.every(v=>v>0)?'المتوسط: '+(vals.reduce((a,b)=>a+b,0)/4).toFixed(2)+' / 5':'')+'</span>'
+  +'<button type="button" class="btn" style="flex:1" onclick="saveEval(\''+esc(m.code)+'\',this)">'
+  +(ex?'تحديث التقييم':'حفظ التقييم')+'</button></div></div>';
+ return html;
+}
+function evalAllSection(){
+ const d=S.evalData;let evals=(d.evals||[]).slice();
+ if(S.evalCamp)evals=evals.filter(e=>String(e.camp)===String(S.evalCamp));
+ let html='<div class="card"><h3 style="margin-bottom:6px">⭐ كل التقييمات'+(S.admin?'':' (ليدر HR)')+'</h3>'
+  +'<p class="muted" style="margin-bottom:12px">تقييمات ليدرز اللجان لأعضاء لجانهم، مجمعة باللجنة.</p>'
+  +evalCampSelect(true);
+ if(!evals.length)return html+'<div class="empty">مافيش تقييمات لسه'+(S.evalCamp?' في الكامب ده':'')+'.</div></div>';
+ const byComm={};evals.forEach(e=>{(byComm[e.committee]=byComm[e.committee]||[]).push(e);});
+ const comms=COMMITTEES.filter(c=>byComm[c]).concat(Object.keys(byComm).filter(c=>!COMMITTEES.includes(c)));
+ html+='<div class="eval-sum">'+comms.map(c=>{const list=byComm[c];
+   const avg=list.reduce((s,e)=>s+Number(e.average||0),0)/list.length;
+   return '<div class="info-item"><div class="k">'+dot(c)+esc(c)+'</div><div class="v eval-avg">'
+    +avg.toFixed(2)+' / 5</div><div class="muted">'+list.length+' تقييم</div></div>';}).join('')+'</div>';
+ comms.forEach(c=>{
+  html+='<h3 style="margin:16px 0 10px">'+dot(c)+esc(c)+'</h3>'
+   +'<div class="table-scroll"><table><thead><tr><th>العضو</th><th>الليدر</th><th>كامب</th>'
+   +EVAL_CRITERIA.map(x=>'<th>'+x[1]+'</th>').join('')
+   +'<th>المتوسط</th><th>ملاحظات</th></tr></thead><tbody>'
+   +byComm[c].slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(e=>'<tr><td><b>'+esc(e.name)+'</b><div class="muted">'+esc(e.code)+'</div></td>'
+     +'<td>'+esc(e.leaderName||e.leaderCode||'—')+'</td><td>'+esc(e.camp)+'</td>'
+     +EVAL_CRITERIA.map(x=>'<td>'+esc(e[x[0]])+'</td>').join('')
+     +'<td class="eval-avg">'+Number(e.average||0).toFixed(2)+'</td><td>'+esc(e.notes||'—')+'</td></tr>').join('')
+   +'</tbody></table></div>';});
+ return html+'</div>';
+}
+function evalHrSection(){
+ const d=S.evalData;let evals=(d.hrEvals||[]).slice();
+ if(S.evalCamp)evals=evals.filter(e=>String(e.camp)===String(S.evalCamp));
+ let html='<div class="card"><h3 style="margin-bottom:6px">⭐ تقييمات لجنة HR</h3>'
+  +'<p class="muted" style="margin-bottom:12px">تقييمات أعضاء لجنة HR في الكامب المختار (للعرض بس).</p>';
+ if(!(d.members||[]).length)html+=evalCampSelect(false);
+ if(!evals.length)return html+'<div class="empty">مافيش تقييمات للجنة HR لسه'+(S.evalCamp?' في الكامب ده':'')+'.</div></div>';
+ const avg=evals.reduce((s,e)=>s+Number(e.average||0),0)/evals.length;
+ html+='<div class="eval-sum"><div class="info-item"><div class="k">'+dot('لجنة HR')+'متوسط لجنة HR</div>'
+  +'<div class="v eval-avg">'+avg.toFixed(2)+' / 5</div><div class="muted">'+evals.length+' تقييم</div></div></div>'
+  +'<div class="table-scroll"><table><thead><tr><th>العضو</th><th>الليدر</th><th>كامب</th>'
+  +EVAL_CRITERIA.map(x=>'<th>'+x[1]+'</th>').join('')
+  +'<th>المتوسط</th><th>ملاحظات</th></tr></thead><tbody>'
+  +evals.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(e=>'<tr><td><b>'+esc(e.name)+'</b><div class="muted">'+esc(e.code)+'</div></td>'
+    +'<td>'+esc(e.leaderName||e.leaderCode||'—')+'</td><td>'+esc(e.camp)+'</td>'
+    +EVAL_CRITERIA.map(x=>'<td>'+esc(e[x[0]])+'</td>').join('')
+    +'<td class="eval-avg">'+Number(e.average||0).toFixed(2)+'</td><td>'+esc(e.notes||'—')+'</td></tr>').join('')
+  +'</tbody></table></div>';
+ return html+'</div>';
+}
+function evalSection(){
+ if(S.evalLoading&&!S.evalData)return '<div class="card"><div class="empty">جاري تحميل التقييمات…</div></div>';
+ if(S.evalError&&!S.evalData)return '<div class="card"><div class="msg show msg-error">'+esc(S.evalError)+'</div>'
+  +'<button class="btn" onclick="S.evalError=\'\';loadEval()">حاول تاني</button></div>';
+ if(!S.evalData){setTimeout(loadEval,0);
+  return '<div class="card"><div class="empty">جاري تحميل التقييمات…</div></div>';}
+ const d=S.evalData;let html='<div class="msg" id="eval-msg"></div>';
+ const members=d.members||[];
+ if(members.length){
+  const done=members.filter(m=>myEvalFor(m.code)).length;
+  html+='<div class="card"><h3 style="margin-bottom:6px">⭐ تقييمات الكامب — '+esc(d.committee||(S.user&&S.user.committee)||'')+'</h3>'
+   +'<p class="muted" style="margin-bottom:12px">قيّم أعضاء لجنتك في الكامب المختار (كل معيار من 1 لـ 5)، والتقييم هيوصل لليدر الـ HR.</p>'
+   +evalCampSelect(false)
+   +'<div class="total-line" style="margin-bottom:6px">قيّمت '+done+' من '+members.length+'</div>'
+   +'<div class="eval-progress"><div style="width:'+(members.length?Math.round(done/members.length*100):0)+'%"></div></div>'
+   +members.map(evalMemberCard).join('')+'</div>';
+ }
+ if(d.canSeeHr||(d.hrEvals&&d.hrEvals.length))html+=evalHrSection();
+ if(d.all)html+=evalAllSection();
+ else if(!members.length&&!d.canSeeHr&&!(d.hrEvals&&d.hrEvals.length))html+='<div class="card"><div class="empty">مافيش أعضاء في لجنتك لسه عشان تقيّمهم.</div></div>';
+ return html;
+}
+function tabEvals(){return evalSection();}
+
 /* ---------- admin ---------- */
 async function loadAdmin(){
  const [o,c,st]=await Promise.all([api('/api/a/orgs'),api('/api/a/camps'),api('/api/a/state')]);
@@ -1039,13 +1264,13 @@ async function loadEntries(){
  S.entries=j.att;S.total=j.total;
 }
 function renderAdmin(){
- const tabs=[['orgs','المنظّمين'],['camps','الكامبات'],['att','البدلات'],['import','استيراد'],['settings','الإعدادات']];
+ const tabs=[['orgs','المنظّمين'],['camps','الكامبات'],['att','البدلات'],['evals','⭐ تقييمات الكامب'],['import','استيراد'],['settings','الإعدادات']];
  let html=topbar('لوحة الأدمن');
  html+='<div class="stats"><div class="stat s1"><div class="n">'+S.orgs.length+'</div><div class="l">منظّم</div></div>'
  +'<div class="stat s2"><div class="n">'+S.allCamps.length+'</div><div class="l">كامب</div></div>'
  +'<div class="stat s3"><div class="n">'+money(S.total)+'</div><div class="l">إجمالي البدلات</div></div></div>';
  html+='<div class="tabs">'+tabs.map(t=>'<button class="'+(S.tab===t[0]?'active':'')+'" onclick="S.tab=\''+t[0]+'\';renderAdmin()">'+t[1]+'</button>').join('')+'</div>';
- html+={orgs:tabOrgs,camps:tabCamps,att:tabAtt,import:tabImport,settings:tabSettings}[S.tab]();
+ html+={orgs:tabOrgs,camps:tabCamps,att:tabAtt,evals:tabEvals,import:tabImport,settings:tabSettings}[S.tab]();
  app.innerHTML=html;
 }
 function committeeOptions(sel){return COMMITTEES.map(c=>'<option '+(c===sel?'selected':'')+'>'+esc(c)+'</option>').join('');}
