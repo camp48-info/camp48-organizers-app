@@ -1036,10 +1036,7 @@ function buildIdCardsPrintHtml(rows){
    camp=r.camp_no;inCamp=0;
    html+='<div class="id-camp-title">كامب '+esc(camp)+' — '+rows.filter(x=>x.camp_no===camp).length+' منظّم</div>';
   }
-  html+='<div class="id-card-block"><div class="id-card-info"><b>'+(i+1)+'. '+esc(r.name)+'</b>'
-   +' · الكود: '+esc(r.code||'—')+' · '+esc(r.committee||'—')+' · '+esc(r.committee_role||'—')
-   +' · الفرع: '+esc(r.branch||'—')+' · التليفون: <span dir="ltr">'+esc(r.phone||'—')+'</span>'
-   +(multi?'':' · كامب '+esc(r.camp_no))+'</div>'
+  html+='<div class="id-card-block"><div class="id-card-info"><b>'+(i+1)+'. '+esc(r.name)+'</b></div>'
    +'<div class="id-card-imgs">'+idCardImgHtml(r.front,'وش البطاقة')+idCardImgHtml(r.back,'ضهر البطاقة')+'</div></div>';
   inCamp++;
   if(inCamp%2===0&&i<rows.length-1&&(!multi||rows[i+1].camp_no===camp))html+='<div class="id-page-break"></div>';
@@ -1056,10 +1053,8 @@ function buildIdCardsExcelHtml(rows){
  let camp=null,body='';
  rows.forEach((r,i)=>{
   if(!S.entryCamp&&r.camp_no!==camp){camp=r.camp_no;
-   body+='<tr><td colspan="10" class="camp">كامب '+escHtml(camp)+' — '+rows.filter(x=>x.camp_no===camp).length+' منظّم</td></tr>';}
-  body+='<tr><td>'+(i+1)+'</td><td><b>'+escHtml(r.name)+'</b></td><td>'+escHtml(r.code)+'</td>'
-   +'<td>'+escHtml(r.committee)+'</td><td>'+escHtml(r.committee_role)+'</td><td>'+escHtml(r.branch)+'</td>'
-   +'<td>'+escHtml(r.phone)+'</td><td>'+escHtml(r.camp_no)+'</td>'
+   body+='<tr><td colspan="4" class="camp">كامب '+escHtml(camp)+' — '+rows.filter(x=>x.camp_no===camp).length+' منظّم</td></tr>';}
+  body+='<tr><td>'+(i+1)+'</td><td><b>'+escHtml(r.name)+'</b></td>'
    +'<td class="photo">'+img(r.front,'وش البطاقة')+'</td><td class="photo">'+img(r.back,'ضهر البطاقة')+'</td></tr>';
  });
  return '<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="utf-8">'
@@ -1072,7 +1067,7 @@ function buildIdCardsExcelHtml(rows){
   +'<h2 style="text-align:center">'+escHtml(idCardsTitle())+'</h2>'
   +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
   +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
-  +'<table><thead><tr><th>#</th><th>الاسم</th><th>الكود</th><th>اللجنة</th><th>الدور</th><th>الفرع</th><th>التليفون</th><th>الكامب</th><th>وش البطاقة</th><th>ضهر البطاقة</th></tr></thead><tbody>'
+  +'<table><thead><tr><th>#</th><th>الاسم</th><th>وش البطاقة</th><th>ضهر البطاقة</th></tr></thead><tbody>'
   +body+'</tbody></table><p class="total">إجمالي المنظمين: '+rows.length+'</p></body></html>';
 }
 async function exportIdCards(kind,btn){
