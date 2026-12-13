@@ -491,6 +491,12 @@ textarea{font-family:inherit;font-size:15px}
 .col-picker-grid input{width:19px;height:19px;accent-color:var(--green,#3f7d2c)}
 @media print{.col-picker-overlay{display:none!important}}
 .reset-pw-org{background:var(--green-soft);border:1px solid var(--soft-border);border-radius:12px;padding:11px 12px;margin:10px 0;line-height:1.8}
+/* ---------- جرد اللجنة ---------- */
+.inv-row{display:grid;grid-template-columns:1fr 110px 44px;gap:8px;margin-bottom:8px;align-items:center}
+.inv-row input{width:100%}
+.inv-del{min-height:46px}
+@media print{#print-area .p-signature{margin-top:26px;font-size:15px;font-weight:800;page-break-inside:avoid}
+ #print-area .p-signature .sig-name{margin-top:8px;font-weight:600}}
 /* ---------- تقييمات الكامب ---------- */
 .eval-crit{margin:10px 0}
 .eval-crit .cl{font-weight:900;font-size:14px;margin-bottom:6px;color:var(--heading)}
@@ -617,7 +623,7 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:''};
+let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:''};
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number(n||0).toLocaleString('ar-EG')+' جنيه';
@@ -690,7 +696,7 @@ function normBeneficiary(b){return{row:b.row,camp:String(b.camp),idNumber:String
 function normOrg(o){return{id:orgId(o.code),code:o.code,name:o.name,committee:o.committee,committee_role:o.role,
  nat_id:o.nationalId,phone:normPhone(o.phone),email:o.email||'',front_file:truthy(o.hasFront)?'1':'',back_file:truthy(o.hasBack)?'1':'',
  active:truthy(o.active)?1:0,att_count:0,has_password:true,must_change_password:null,
- idStatus:o.idStatus||'none',idNote:o.idNote||'',canDeleteBeneficiaries:truthy(o.canDeleteBeneficiaries)};}
+ idStatus:o.idStatus||'none',idNote:o.idNote||'',canDeleteBeneficiaries:truthy(o.canDeleteBeneficiaries),canInventory:truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm)};}
 function normEntry(e){return{id:e.row,camp_id:String(e.camp),camp_no:String(e.camp),code:e.code,name:e.name,
  committee:e.committee,committee_role:e.role,branch:e.branch,phone:normPhone(e.phone),
  allowance_num:Number(e.allowances||0),allowances:Number(e.allowances||0),when:e.at||'',created:e.at||''};}
@@ -701,11 +707,41 @@ function normMe(j){
   user:{id:0,code:'admin',name:'مدير النظام',must_change_password:!!me.mustChange},
   camps,att:[],branches:me.branches||[]});
  const user={id:orgId(me.code),code:me.code,name:me.name,committee:me.committee,committee_role:me.role,
-  nat_id:me.nationalId,phone:normPhone(me.phone),email:me.email||'',front_file:truthy(me.hasFront)?'1':'',back_file:truthy(me.hasBack)?'1':'',canDeleteBeneficiaries:truthy(me.canDeleteBeneficiaries),idStatus:me.idStatus||'none',idNote:me.idNote||'',
+  nat_id:me.nationalId,phone:normPhone(me.phone),email:me.email||'',front_file:truthy(me.hasFront)?'1':'',back_file:truthy(me.hasBack)?'1':'',canDeleteBeneficiaries:truthy(me.canDeleteBeneficiaries),canInventory:truthy(me.canInventory!=null?me.canInventory:me.inventoryPerm),idStatus:me.idStatus||'none',idNote:me.idNote||'',
   must_change_password:!!me.mustChange,idStatus:me.idStatus||'none',idNote:me.idNote||''};
  return Object.assign({},j,{admin:false,must_change_password:!!me.mustChange,user,
   camps:me.mustChange?[]:camps,att:me.mustChange?[]:(me.myEntries||[]).map(normEntry),branches:me.branches||[]});
 }
+function normInvItem(x){if(!x)return{item:'',count:''};
+ return{item:String(x.item!=null?x.item:(x.name!=null?x.name:(x.band!=null?x.band:''))),
+  count:(x.count!=null?x.count:(x.qty!=null?x.qty:(x.quantity!=null?x.quantity:'')))};}
+function normInventoryRecord(r){r=r||{};
+ let items=r.items||r.rows||[];
+ if(typeof items==='string'){try{items=JSON.parse(items);}catch(e){items=[];}}
+ return{camp:String(r.camp!=null?r.camp:(r.campNo!=null?r.campNo:(r.no!=null?r.no:''))),
+  committee:r.committee||'',items:(Array.isArray(items)?items:[]).map(normInvItem),
+  by:r.by||r.byCode||'',byName:r.byName||r.name||'',at:r.at||r.updatedAt||''};}
+function normInventoryList(j){j=j||{};
+ let inventories;
+ if(Array.isArray(j.items)&&j.items.length&&j.items[0]&&j.items[0].committee!==undefined&&!Array.isArray(j.items[0].items)){
+  const groups={};
+  j.items.forEach(x=>{const camp=String(x.camp!=null?x.camp:''),committee=x.committee||'';
+   const key=camp+'|'+committee;
+   if(!groups[key])groups[key]={camp,committee,items:[],by:'',byName:'',at:''};
+   groups[key].items.push(normInvItem(x));
+   if(x.by)groups[key].byName=x.by;
+   if(x.at&&String(x.at)>String(groups[key].at))groups[key].at=x.at;});
+  inventories=Object.values(groups);
+ }else{
+  const invs=j.inventories||j.inventory||j.records||j.list||(j.record?[j.record]:[]);
+  inventories=(Array.isArray(invs)?invs:[]).map(normInventoryRecord);
+ }
+ return Object.assign({},j,{ok:true,inventories,
+  members:(j.members||j.orgs||[]).map(normOrg),
+  camps:(j.camps||[]).map(normCamp),
+  canInventory:j.canInventory!=null?truthy(j.canInventory):null,
+  canViewInventory:j.canViewInventory!=null?truthy(j.canViewInventory):null,
+  scope:j.scope||''});}
 function orgReq(o,code,active){return{code:code||o.code||'',name:o.name||'',committee:o.committee||'',
  role:o.committee_role||o.role||'عضو لجنة',nationalId:String(o.nat_id||o.nationalId||'').trim(),phone:normPhone(o.phone),email:String(o.email||'').trim(),
  ...(String(o.temp_password||o.tempPassword||'').trim()?{tempPassword:String(o.temp_password||o.tempPassword).trim()}:{}),
@@ -739,6 +775,12 @@ async function callApi(action,payload){
   case 'aBeneficiaryDel':return rawLive('aBeneficiaryDel',{row:payload.row});
   case 'setBeneficiaryDeletePerm':{const j=await rawLive('setBeneficiaryDeletePerm',{code:payload.code,allowed:!!payload.allowed});
    return Object.assign({},j,{orgs:(j.orgs||[]).map(normOrg)});}
+  case 'inventoryList':{const j=await rawLive('inventoryList');return normInventoryList(j);}
+  case 'inventorySave':{const j=await rawLive('inventorySave',{camp:String(payload.camp),committee:payload.committee,
+   items:(payload.items||[]).map(x=>({item:String(x.item||'').trim(),qty:Number(x.count!=null?x.count:x.qty)}))});
+   return normInventoryList(j);}
+  case 'setInventoryPerm':{const j=await rawLive('setInventoryPerm',{code:payload.code,allowed:!!payload.allowed});
+   return normInventoryList(j);}
   case 'auditList':{const j=await rawLive('auditList');
    return{ok:true,moves:(j.moves||[]).map(m=>({at:String(m.at||''),code:String(m.code||''),
     name:String(m.name||''),action:String(m.action||''),details:String(m.details||'')}))};}
@@ -805,6 +847,8 @@ async function callApi(action,payload){
    const j=await rawLive('aCampUpd',req);
    return{ok:true,camps:(j.camps||[]).map(normCamp)};
   }
+  case 'aCampDel':{const j=await rawLive('aCampDel',{no:String(payload.no||payload.number||payload.id||'')});
+   return{ok:true,camps:(j.camps||[]).map(normCamp)};}
   case 'aAttDel':return rawLive('aAttDel',{row:payload.id});
   case 'aSettings':return rawLive('aSettings',{branches:payload.branches||[]});
   case 'aTest':return rawLive('aTest');
@@ -850,6 +894,7 @@ async function post(path,body){
   case '/api/a/orgs':return callApi('aImport',body);
   case '/api/a/camp':return callApi('aCampAdd',body);
   case '/api/a/camp/upd':return callApi('aCampUpd',body);
+  case '/api/a/camp/del':return callApi('aCampDel',body);
   case '/api/a/att/del':return callApi('aAttDel',body);
   case '/api/a/settings':return callApi('aSettings',body);
   case '/api/a/test':return callApi('aTest');
@@ -1407,8 +1452,19 @@ function mockSeed(){
    {id:7,code:'ORG006',name:'محمود سامح إبراهيم علي',committee:'لجنة المعلومات',committee_role:'ليدر لجنة',
     nat_id:'29706071234562',phone:'01098765432',email:'mahmoud@example.com',front_file:'',back_file:'',idStatus:'none',idNote:'',password:'info2026',mustChange:false,active:1},
    {id:8,code:'ORG007',name:'ليلى حسن محمد علي',committee:'لجنة المعلومات',committee_role:'عضو لجنة',
-    nat_id:'30307081234563',phone:'01055554444',email:'layla@example.com',front_file:'',back_file:'',idStatus:'none',idNote:'',password:'member2026',mustChange:false,active:1}
+    nat_id:'30307081234563',phone:'01055554444',email:'layla@example.com',front_file:'',back_file:'',idStatus:'none',idNote:'',password:'member2026',mustChange:false,active:1},
+   {id:9,code:'ORG008',name:'يوسف أحمد حسن علي',committee:'لجنة الخدمات',committee_role:'ليدر لجنة',
+    nat_id:'29608091234564',phone:'01066665555',email:'youssef@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'services2026',mustChange:false,active:1},
+   {id:10,code:'ORG009',name:'مريم خالد سامي حسن',committee:'لجنة الخدمات',committee_role:'عضو لجنة',
+    nat_id:'30409101234565',phone:'01177776666',email:'mariam@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'mariam2026',mustChange:false,active:1},
+   {id:11,code:'ORG010',name:'حسن عمر فاروق علي',committee:'اللجنة الفنية',committee_role:'عضو لجنة',
+    nat_id:'30510111234566',phone:'01288887777',email:'hassan@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'hassan2026',mustChange:false,active:1,canInventory:true}
   ],
+  inventories:[
+   {camp:'48',committee:'لجنة الخدمات',items:[{item:'كراسي',count:120},{item:'ترابيزات',count:15}],
+    by:'ORG008',byName:'يوسف أحمد حسن علي',at:'2026-12-20 12:00'},
+   {camp:'48',committee:'اللجنة الفنية',items:[{item:'سماعات',count:4},{item:'ميكروفونات',count:6}],
+    by:'ORG010',byName:'حسن عمر فاروق علي',at:'2026-12-20 12:30'}],
   evals:[{row:2,camp:'48',code:'ORG003',name:'عمر سامي حسن علي',committee:'اللجنة الفنية',
    leaderCode:'ORG001',leaderName:'أحمد محمد علي حسن',commitment:5,cooperation:4,performance:4,initiative:3,
    average:4,notes:'شغل كويس، محتاج يبادر أكتر.',at:'2026-12-20 10:00'},
@@ -1437,11 +1493,11 @@ function mockDb(){
    seed.orgs.forEach(o=>{if(!db.orgs.some(x=>x.code===o.code))db.orgs.push(o);});mockSave(db);}
   {const seed=mockSeed();let dirty=false;
    seed.orgs.forEach(o=>{if(!db.orgs.some(x=>x.code===o.code)){db.orgs.push(o);dirty=true;}});
-   db.orgs.forEach(o=>{if(o.canDeleteBeneficiaries===undefined){o.canDeleteBeneficiaries=false;dirty=true;}if(o.email===undefined){o.email='';dirty=true;}if(!o.idStatus){o.idStatus=(o.front_file&&o.back_file)?'pending':'none';o.idNote=o.idNote||'';dirty=true;}});
+   db.orgs.forEach(o=>{if(o.canDeleteBeneficiaries===undefined){o.canDeleteBeneficiaries=false;dirty=true;}if(o.canInventory===undefined){o.canInventory=false;dirty=true;}if(o.email===undefined){o.email='';dirty=true;}if(!o.idStatus){o.idStatus=(o.front_file&&o.back_file)?'pending':'none';o.idNote=o.idNote||'';dirty=true;}});
    db.camps.forEach(c=>{if(c.beneficiariesEnabled===undefined){c.beneficiariesEnabled=false;dirty=true;}
     if(c.beneficiariesPassword===undefined){c.beneficiariesPassword='';dirty=true;}});
    if(!db.beneficiaries){db.beneficiaries=mockSeed().beneficiaries;dirty=true;}
-   if(!db.moves){db.moves=mockSeed().moves;dirty=true;}
+   if(!db.moves){db.moves=mockSeed().moves;dirty=true;}if(!db.inventories){db.inventories=mockSeed().inventories;dirty=true;}
    if(dirty)mockSave(db);}
   return db;}}catch(e){}
  const db=mockSeed();mockSave(db);return db;
@@ -1449,7 +1505,7 @@ function mockDb(){
 function mockSave(db){try{localStorage.setItem(MOCK_KEY,JSON.stringify(db));}catch(e){}}
 function mockOrgView(o){return{id:o.id,code:o.code,name:o.name,committee:o.committee,committee_role:o.committee_role,
  nat_id:o.nat_id,phone:o.phone,email:o.email||'',front_file:o.front_file?'1':'',back_file:o.back_file?'1':'',must_change_password:o.mustChange,
- idStatus:o.idStatus||'none',idNote:o.idNote||'',canDeleteBeneficiaries:!!o.canDeleteBeneficiaries,active:o.active?1:0,att_count:0,has_password:!!o.password};}
+ idStatus:o.idStatus||'none',idNote:o.idNote||'',canDeleteBeneficiaries:!!o.canDeleteBeneficiaries,canInventory:!!o.canInventory,active:o.active?1:0,att_count:0,has_password:!!o.password};}
 function mockValidateOrg(o){
  if(!String(o.name||'').trim()||String(o.name).trim().split(/\s+/).length<2)return'اكتب الاسم رباعي.';
  if(COMMITTEES.indexOf(o.committee)<0)return'اختار اللجنة من القائمة.';
@@ -1656,8 +1712,48 @@ async function mockApi(action,p){
    if(db.beneficiaries.length===before)fail('المستفيد ده مش موجود.');
    mockSave(db);return{ok:true,beneficiaries:db.beneficiaries.slice()};
   }
+  case 'inventoryList':case 'inventorySave':case 'setInventoryPerm':{
+   const viewer=myOrg();
+   const leaderM=!!(viewer&&viewer.idStatus==='approved'&&/ليدر/.test(viewer.committee_role||''));
+   const servicesLeaderM=leaderM&&viewer.committee==='لجنة الخدمات';
+   const approvedM=!!(viewer&&viewer.idStatus==='approved');
+   const canEditInvM=!!(sess.admin||(approvedM&&(leaderM||viewer.canInventory)));
+   if(!sess.admin&&!approvedM)fail('جرد اللجنة بيظهر بعد اعتماد البطاقة.');
+   if(action!=='inventoryList'&&!canEditInvM)fail('تعديل الجرد لليدرز واللي معاهم صلاحية الجرد بس.');
+   const invView=()=>{const recs=(db.inventories||[]).filter(r=>sess.admin||servicesLeaderM||r.committee===viewer.committee);
+    const byCommittee={};recs.forEach(r=>{byCommittee[r.committee]=(byCommittee[r.committee]||0)+r.items.length;});
+    return{ok:true,
+    items:recs.flatMap(r=>r.items.map(x=>({camp:r.camp,committee:r.committee,item:x.item,
+     qty:x.count,by:r.byName||r.by||'',at:r.at||''}))),
+    byCommittee,canInventory:canEditInvM,canViewInventory:true,
+    scope:(sess.admin||servicesLeaderM)?'all':'committee'};};
+   if(action==='inventoryList')return invView();
+   if(action==='setInventoryPerm'){
+    if(!sess.admin&&!leaderM)fail('صلاحية الجرد بيديها ليدر اللجنة بس.');
+    const target=db.orgs.find(o=>o.code===p.code&&o.active);
+    if(!target)fail('المنظّم ده مش موجود.');
+    if(!sess.admin&&target.committee!==viewer.committee)fail('تقدر تدي صلاحية الجرد لأعضاء لجنتك بس.');
+    target.canInventory=!!p.allowed;mockSave(db);return invView();
+   }
+   const committee=String(p.committee||'').trim();
+   if(COMMITTEES.indexOf(committee)<0)fail('اختار اللجنة من القائمة.');
+   if(!sess.admin&&!servicesLeaderM&&committee!==viewer.committee)fail('تقدر تجرد لجنتك بس.');
+   const camp=db.camps.find(c=>String(c.number)===String(p.camp));
+   if(!camp)fail('الكامب ده مش موجود.');
+   const items=(p.items||[]).map(x=>({item:String(x.item||'').trim(),count:Number(x.qty!=null?x.qty:x.count)}))
+    .filter(x=>x.item);
+   if(!items.length)fail('اكتب بند واحد على الأقل في الجرد.');
+   if(items.some(x=>!isFinite(x.count)||x.count<0))fail('العدد لازم يكون رقم صفر أو أكتر.');
+   db.inventories=db.inventories||[];
+   const ex=db.inventories.find(r=>String(r.camp)===String(p.camp)&&r.committee===committee);
+   const rec={camp:String(p.camp),committee,items,
+    by:sess.admin?'admin':viewer.code,byName:sess.admin?'مدير النظام':viewer.name,
+    at:new Date().toISOString().slice(0,16).replace('T',' ')};
+   if(ex)Object.assign(ex,rec);else db.inventories.push(rec);
+   mockSave(db);return invView();
+  }
   case 'auditList':needAdmin();return{ok:true,moves:(db.moves||[]).slice()};
-  case 'aOrgs':{const viewer=myOrg();if(!sess.admin&&!(viewer&&viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||'')))fail('للأدمن وليدر لجنة المعلومات بس.');return{ok:true,orgs:db.orgs.map(o=>Object.assign(mockOrgView(o),
+  case 'aOrgs':{const viewer=myOrg();if(!sess.admin&&!(viewer&&/ليدر/.test(viewer.committee_role||'')))fail('للأدمن وليدر اللجنة بس.');return{ok:true,orgs:db.orgs.map(o=>Object.assign(mockOrgView(o),
     {active:o.active,att_count:db.entries.filter(e=>e.code===o.code).length,has_password:!!o.password}))};}
   case 'aCamps':{
    const viewer=myOrg();
@@ -1758,7 +1854,7 @@ async function mockApi(action,p){
    if(!sess.admin&&!(viewer&&viewer.idStatus==='approved'&&viewer.committee==='لجنة المعلومات'))fail('تعديل الكامبات بيفتح بعد اعتماد البطاقة، وللأدمن ولجنة المعلومات بس.');
    const c=db.camps.find(x=>x.id===Number(p.id)||String(x.number)===String(p.id));
    if(!c)fail('الكامب ده مش موجود.');
-   if(p.del)db.camps=db.camps.filter(x=>x!==c);
+   if(p.del){if(!sess.admin)fail('حذف الكامب للأدمن بس.');db.camps=db.camps.filter(x=>x!==c);}
    else{
     if(p.active!==undefined)c.active=Number(p.active)?1:0;
     if(p.label!==undefined)c.label=String(p.label||'');
@@ -1770,6 +1866,14 @@ async function mockApi(action,p){
      if(benPw)c.beneficiariesPassword=benPw;
     }else if(String(p.beneficiariesPassword||'').trim())c.beneficiariesPassword=String(p.beneficiariesPassword).trim();
    }
+   mockSave(db);return{ok:true,camps:db.camps.map(mockCampView)};
+  }
+  case 'aCampDel':{
+   needAdmin();
+   const no=String(p.no||p.number||p.id||'').trim();
+   const c=db.camps.find(x=>String(x.number)===no||String(x.id)===no);
+   if(!c)fail('الكامب ده مش موجود.');
+   db.camps=db.camps.filter(x=>x!==c);
    mockSave(db);return{ok:true,camps:db.camps.map(mockCampView)};
   }
   case 'aAttDel':{
@@ -1869,7 +1973,7 @@ async function doLogin(e){e.preventDefault();
  }catch(err){clearBusy(btn);btn.textContent='دخول';msg('login-msg',err.message);}
  return false;
 }
-async function logout(){try{await post('/api/logout')}catch(e){}S={...S,user:null,admin:false,orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',beneficiaries:null,benCamp:'',benSearch:'',permOrgs:null,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',editingCamp:null,orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',att:[]};renderLogin();}
+async function logout(){try{await post('/api/logout')}catch(e){}S={...S,user:null,admin:false,orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',beneficiaries:null,benCamp:'',benSearch:'',permOrgs:null,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',editingCamp:null,orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',att:[]};renderLogin();}
 function pwField(id,label,auto,ph){
  return '<div class="field"><label>'+label+'</label><div class="pw-field"><input id="'+id+'" type="password" autocomplete="'+auto+'" required placeholder="'+(ph||label)+'">'
  +'<button type="button" class="pw-toggle" onclick="togglePw(\''+id+'\',this)">إظهار</button></div></div>';
@@ -1995,6 +2099,7 @@ function orgTabs(active){
  if(isInfoCommittee())extra+='<button class="'+(active==='camps'?'active':'')+'" onclick="S.orgView=\'camps\';renderOrg()">🏕️ الكامبات</button>';
  if(canSeeAllowancesReport())extra+='<button class="'+(active==='report'?'active':'')+'" onclick="S.orgView=\'report\';renderOrg()">💰 تقرير البدلات</button>';
  if(canSeeAllowancesReport())extra+='<button class="'+(active==='beneficiaries'?'active':'')+'" onclick="S.orgView=\'beneficiaries\';renderOrg()">🏕️ المستفيدين</button>';
+ if(canViewInventory())extra+='<button class="'+(active==='inventory'?'active':'')+'" onclick="S.orgView=\'inventory\';renderOrg()">📦 جرد اللجنة</button>';
  if(isLeader())extra+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
  if(isInfoLeader())extra+='<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button>';
  if(!extra)return '';
@@ -2072,6 +2177,10 @@ function renderOrg(){
  }
  if(canSeeAllowancesReport()&&S.orgView==='report'){
   app.innerHTML=topbar('💰 تقرير البدلات')+orgTabs('report')+reportSection();
+  return;
+ }
+ if(canViewInventory()&&S.orgView==='inventory'){
+  app.innerHTML=topbar('📦 جرد اللجنة')+orgTabs('inventory')+inventorySection();
   return;
  }
  if(isLeader()&&S.orgView==='evals'){
@@ -2156,6 +2265,212 @@ async function submitAtt(e){e.preventDefault();
  return false;
 }
 
+
+
+/* ---------- جرد اللجنة ---------- */
+function isServicesLeader(){return !!(S.user&&idApproved()&&S.user.committee==='لجنة الخدمات'&&/ليدر/.test(S.user.committee_role||''));}
+function canViewInventory(){return !!(S.admin||idApproved());}
+function canInventory(){if(S.invData&&S.invData.canInventory!=null)return !!S.invData.canInventory;
+ return !!(S.admin||(idApproved()&&(isLeader()||(S.user&&S.user.canInventory))));}
+function canViewAllInventory(){return !!(S.admin||isServicesLeader()||(S.invData&&S.invData.scope==='all'));}
+function invCamps(){const d=S.invData;
+ let camps=(d&&d.camps&&d.camps.length)?d.camps:(S.admin?S.allCamps:S.camps);
+ return (camps||[]).map(c=>({no:String(c.number!=null?c.number:(c.no!=null?c.no:c.id)),
+  label:c.label||c.desc||'',active:(c.active!=null?c.active:c.open)}));}
+function invRecord(){return ((S.invData&&S.invData.inventories)||[])
+ .find(r=>String(r.camp)===String(S.invCamp)&&r.committee===S.invCommittee)||null;}
+function invSyncSelection(){
+ const camps=invCamps();
+ if(!S.invCamp||!camps.some(c=>c.no===String(S.invCamp))){
+  const open=camps.filter(c=>c.active);const list=open.length?open:camps;
+  S.invCamp=list.length?String(list[list.length-1].no):'';}
+ if(!canViewAllInventory())S.invCommittee=(S.user&&S.user.committee)||'';
+ else if(!S.invCommittee||COMMITTEES.indexOf(S.invCommittee)<0)
+  S.invCommittee=(S.user&&S.user.committee)||COMMITTEES[0];
+ const key=S.invCamp+'|'+S.invCommittee;
+ if(S.invDraftKey!==key){
+  S.invDraftKey=key;
+  const rec=invRecord();
+  S.invItems=rec&&rec.items.length?rec.items.map(x=>({item:x.item,count:x.count}))
+   :[{item:'',count:''},{item:'',count:''},{item:'',count:''}];
+ }
+}
+async function loadInventory(){
+ if(S.invLoading)return;S.invLoading=true;S.invError='';
+ try{S.invData=await callApi('inventoryList');
+  if((S.admin||isLeader())&&!(S.invData.members&&S.invData.members.length)){
+   try{const j=await callApi('aOrgs');
+    let orgs=j.orgs||[];
+    if(!S.admin&&S.user)orgs=orgs.filter(o=>o.committee===S.user.committee);
+    S.invData.members=orgs;S.invMembersError='';
+   }catch(e2){S.invData.members=[];S.invMembersError=e2.message||'مش قادر أحمّل أعضاء اللجنة.';}
+  }}
+ catch(e){S.invError=e.message||'مش قادر أحمّل الجرد دلوقتي.';}
+ S.invLoading=false;
+ if(S.admin)renderAdmin();else if(S.orgView==='inventory')renderOrg();
+}
+function invReadDraft(){
+ const rows=document.querySelectorAll('.inv-row');
+ if(rows.length)S.invItems=[...rows].map(r=>({item:r.querySelector('.inv-item').value,
+  count:r.querySelector('.inv-count').value}));
+ return S.invItems||[];
+}
+function invSetCamp(v){invReadDraft();S.invCamp=String(v);S.invDraftKey='';
+ if(S.admin)renderAdmin();else renderOrg();}
+function invSetCommittee(v){invReadDraft();S.invCommittee=v;S.invDraftKey='';
+ if(S.admin)renderAdmin();else renderOrg();}
+function invAddRow(){if(!canInventory())return;invReadDraft();S.invItems.push({item:'',count:''});
+ if(S.admin)renderAdmin();else renderOrg();
+ const inputs=document.querySelectorAll('.inv-item');
+ if(inputs.length)inputs[inputs.length-1].focus();}
+function invRemoveRow(i){if(!canInventory())return;invReadDraft();S.invItems.splice(i,1);
+ if(!S.invItems.length)S.invItems=[{item:'',count:''}];
+ if(S.admin)renderAdmin();else renderOrg();}
+function invCleanItems(){
+ return invReadDraft().map(x=>({item:String(x.item||'').trim(),
+  count:String(x.count==null?'':x.count).trim()}))
+  .filter(x=>x.item||x.count!=='');
+}
+async function saveInventory(btn){
+ if(!canInventory()){showMsg('inv-msg','الجرد للعرض بس، والتعديل لليدر أو اللي معاه صلاحية الجرد.');return;}
+ const items=invCleanItems();
+ if(!S.invCamp){showMsg('inv-msg','اختار الكامب الأول.');return;}
+ if(!items.length||items.some(x=>!x.item)){showMsg('inv-msg','اكتب اسم البند في كل سطر.');return;}
+ if(items.some(x=>x.count===''||!isFinite(Number(x.count))||Number(x.count)<0)){
+  showMsg('inv-msg','اكتب العدد صح (رقم صفر أو أكتر) قدام كل بند.');return;}
+ setBusy(btn,'جاري الحفظ...');toastLoading('جاري حفظ الجرد...');
+ try{
+  const j=await callApi('inventorySave',{camp:S.invCamp,committee:S.invCommittee,
+   items:items.map(x=>({item:x.item,count:Number(x.count)}))});
+  if(j&&j.inventories)S.invData=j;
+  S.invDraftKey='';saveCache();
+  if(S.admin)renderAdmin();else renderOrg();
+  showMsg('inv-msg','تم حفظ جرد '+S.invCommittee+' في كامب '+S.invCamp+' ✓',true);
+  toastOk('تم حفظ الجرد ✓');
+ }catch(e){clearBusy(btn);showMsg('inv-msg',e.message);toastError(e.message);}
+}
+async function toggleInventoryPerm(code,allowed,btn){
+ if(!S.admin&&!isLeader())return;
+ setBusy(btn,'جاري الحفظ...');toastLoading('جاري الحفظ...');
+ try{
+  const j=await callApi('setInventoryPerm',{code,allowed:!!allowed});
+  if(j&&j.members&&j.members.length&&S.invData)S.invData.members=j.members;
+  else if(S.invData){const m=(S.invData.members||[]).find(x=>x.code===code);
+   if(m)m.canInventory=!!allowed;}
+  if(S.admin)renderAdmin();else renderOrg();
+  showMsg('inv-perm-msg',allowed?'تم إعطاء صلاحية الجرد ✓':'تم سحب صلاحية الجرد ✓',true);
+  toastOk(allowed?'تم إعطاء الصلاحية ✓':'تم سحب الصلاحية ✓');
+ }catch(e){clearBusy(btn);showMsg('inv-perm-msg',e.message);toastError(e.message);}
+}
+function invPermSection(){
+ if(!S.admin&&!isLeader())return '';
+ const members=((S.invData&&S.invData.members)||[])
+  .filter(o=>o.active&&o.committee===S.invCommittee&&(!S.user||o.code!==S.user.code));
+ let html='<div class="card"><h3 style="margin-bottom:6px">📦 صلاحية جرد اللجنة</h3>'
+  +'<p class="muted" style="margin-bottom:12px">الليدر يقدر يدي صلاحية الجرد لأي حد من منظّمين لجنته أو يسحبها منه.</p>'
+  +'<div class="msg" id="inv-perm-msg"></div>';
+ if(!members.length)return html+(S.invMembersError
+  ?'<div class="empty">مش قادر أحمّل أعضاء اللجنة دلوقتي.</div><button class="btn btn-ghost" onclick="S.invData=null;loadInventory()">حاول تاني</button></div>'
+  :'<div class="empty">مافيش أعضاء تانيين في اللجنة دي لسه.</div></div>');
+ html+=members.map(o=>'<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)
+  +(o.canInventory?' <span class="badge-role badge-open">📦 صلاحية الجرد</span>':'')
+  +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')+'</div>'
+  +'<div class="actions"><button class="btn '+(o.canInventory?'btn-danger':'btn-ghost')
+  +' btn-sm" style="width:auto" onclick="toggleInventoryPerm(\''+esc(o.code)+'\','
+  +(o.canInventory?'false':'true')+',this)">'
+  +(o.canInventory?'سحب صلاحية الجرد':'إعطاء صلاحية الجرد')+'</button></div></div>').join('');
+ return html+'</div>';
+}
+function inventorySection(){
+ if(!S.invData&&!S.invLoading&&!S.invError)setTimeout(loadInventory,0);
+ const editable=canInventory();
+ let html='<div class="card"><h3 style="margin-bottom:6px">📦 جرد اللجنة</h3>'
+  +'<p class="muted" style="margin-bottom:12px">'+(editable
+   ?'اكتب كل بند والعدد بتاعه، واحفظ الجرد، واطبعه ووقّع عليه بعد الطباعة.'
+   :'ده آخر جرد محفوظ للجنتك، للعرض بس. التعديل لليدر اللجنة أو اللي معاه صلاحية الجرد.')
+  +(isServicesLeader()?' وليدر الخدمات يقدر يشوف تقارير جرد كل اللجان.':'')+'</p>'
+  +'<div class="msg" id="inv-msg"></div>';
+ if(S.invLoading||!S.invData)return html+(S.invError
+  ?'<div class="msg show msg-error">'+esc(S.invError)+'</div><button class="btn" onclick="S.invError=\'\';loadInventory()">حاول تاني</button>'
+  :'<div class="loading-box"><span class="spinner"></span>جاري تحميل الجرد...</div>')+'</div>';
+ invSyncSelection();
+ const camps=invCamps();const rec=invRecord();
+ html+='<div class="field"><label>الكامب</label><select id="inv-camp" onchange="invSetCamp(this.value)">'
+  +(camps.length?camps.map(c=>'<option value="'+esc(c.no)+'"'
+    +(String(c.no)===String(S.invCamp)?' selected':'')+'>كامب '+esc(c.no)
+    +(c.label?' — '+esc(c.label):'')+'</option>').join('')
+   :'<option value="">مافيش كامبات لسه</option>')+'</select></div>';
+ if(canViewAllInventory())
+  html+='<div class="field"><label>اللجنة</label><select id="inv-committee" onchange="invSetCommittee(this.value)">'
+   +COMMITTEES.map(c=>'<option'+(c===S.invCommittee?' selected':'')+'>'+esc(c)+'</option>').join('')
+   +'</select></div>';
+ else html+='<div class="field"><label>اللجنة</label><input value="'+esc(S.invCommittee)+'" disabled></div>';
+ if(rec)html+='<p class="muted" style="margin-bottom:10px">آخر جرد محفوظ'
+  +(rec.byName?' بواسطة '+esc(rec.byName):'')+(rec.at?' · '+esc(rec.at):'')+'</p>';
+ if(!editable&&!rec){
+  html+='<div class="empty">لسه مافيش جرد محفوظ للجنتك في الكامب ده.</div></div>';
+  return html;
+ }
+ html+='<div class="inv-row" style="font-weight:900"><div>البند</div><div>العدد</div><div></div></div>';
+ html+=(S.invItems||[]).filter(x=>editable||x.item).map((x,i)=>'<div class="inv-row">'
+  +'<input class="inv-item" placeholder="البند" value="'+esc(x.item)+'"'+(editable?' oninput="S.invItems['+i+'].item=this.value"':' disabled')+'>'
+  +'<input class="inv-count" placeholder="العدد" inputmode="numeric" value="'+esc(x.count)+'"'+(editable?' oninput="S.invItems['+i+'].count=this.value"':' disabled')+'>'
+  +(editable?'<button type="button" class="btn btn-danger btn-sm inv-del" style="width:auto" onclick="invRemoveRow('+i+')" aria-label="حذف السطر">🗑️</button>':'<div></div>')+'</div>').join('');
+ if(editable)html+='<button type="button" class="btn btn-ghost" style="margin:4px 0 12px" onclick="invAddRow()">➕ إضافة بند</button>';
+ html+='<div class="btn-row">'
+  +(editable?'<button class="btn" style="flex:2" onclick="saveInventory(this)">حفظ الجرد</button>':'')
+  +'<button class="btn btn-accent" style="flex:1" onclick="printInventory()">🖨️ طباعة / PDF</button>'
+  +'<button class="btn btn-ghost" style="flex:1" onclick="downloadInventoryExcel()">إكسيل</button></div></div>';
+ return html+(editable?invPermSection():'');
+}
+function invReportTitle(){return 'كامب 48 محافظات — جرد '+S.invCommittee+' · كامب '+S.invCamp;}
+function invSignerName(){const rec=invRecord();
+ return (rec&&rec.byName)||(S.user&&S.user.name)||'';}
+function invReportItems(){
+ const items=invCleanItems().filter(x=>x.item)
+  .map(x=>({item:x.item,count:Number(x.count)||0}));
+ if(!items.length){toastError('اكتب بند واحد على الأقل في الجرد الأول.');
+  showMsg('inv-msg','اكتب بند واحد على الأقل في الجرد الأول.');return null;}
+ return items;
+}
+function buildInventoryPrintHtml(){
+ const items=invReportItems();if(!items)return '';
+ const total=items.reduce((a,x)=>a+x.count,0);
+ return printWatermarkHtml()
+  +'<div class="p-head">'+reportLogoImgHtml()
+  +'<div class="p-title"><h2>'+esc(invReportTitle())+'</h2>'
+  +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
+  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
+  +'<table><colgroup><col style="width:8%"><col style="width:62%"><col style="width:30%"></colgroup>'
+  +'<thead><tr><th>#</th><th>البند</th><th>العدد</th></tr></thead><tbody>'
+  +items.map((x,i)=>'<tr><td class="num">'+(i+1)+'</td><td><b>'+esc(x.item)+'</b></td>'
+    +'<td class="num">'+esc(x.count.toLocaleString('ar-EG'))+'</td></tr>').join('')
+  +'<tr class="ben-subtotal"><td colspan="2">الإجمالي · '+items.length+' بند</td>'
+  +'<td class="num">'+esc(total.toLocaleString('ar-EG'))+'</td></tr>'
+  +'</tbody></table>'
+  +'<div class="p-signature">التوقيع: ................'
+  +'<div class="sig-name">الاسم: '+esc(invSignerName())+'</div></div>';
+}
+function printInventory(){
+ const html=buildInventoryPrintHtml();if(!html)return;
+ document.getElementById('print-area').innerHTML=html;
+ printWhenReady();
+}
+function buildInventoryExcelSheets(){
+ const items=invReportItems();if(!items)return null;
+ const total=items.reduce((a,x)=>a+x.count,0);
+ const rows=[xHeaderRow(['#','البند','العدد'])];
+ items.forEach((x,i)=>rows.push({h:26,cells:[xNum(i+1,'center'),xCell(x.item,'bold'),xNum(x.count)]}));
+ rows.push({h:28,cells:[xCell('الإجمالي · '+items.length+' بند','total',2),xNum(total,'totalNum')]});
+ rows.push({h:36,cells:[xCell('التوقيع: ................','total',3)]});
+ rows.push({h:28,cells:[xCell('الاسم: '+invSignerName(),'total',3)]});
+ return[{name:'جرد '+S.invCommittee,title:invReportTitle(),cols:[6,50,20],rows,freeze:1}];
+}
+function downloadInventoryExcel(){
+ const sheets=buildInventoryExcelSheets();if(!sheets)return;
+ downloadXlsx('camp48-inventory-camp'+S.invCamp+'.xlsx',sheets);
+ toastOk('تم تنزيل الجرد إكسيل ✓');
+}
 
 /* ---------- تقييمات الكامب (ليدر اللجنة → ليدر HR) ---------- */
 const EVAL_CRITERIA=[['commitment','الالتزام'],['cooperation','التعاون'],['performance','الأداء'],['initiative','المبادرة']];
@@ -2752,13 +3067,13 @@ function downloadAuditExcel(){
 }
 
 function renderAdmin(){
- const tabs=[['orgs','المنظّمين'],['camps','الكامبات'],['att','البدلات'],['beneficiaries','🏕️ المستفيدين'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','استيراد'],['settings','الإعدادات']];
+ const tabs=[['orgs','المنظّمين'],['camps','الكامبات'],['att','البدلات'],['beneficiaries','🏕️ المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','استيراد'],['settings','الإعدادات']];
  let html=topbar('لوحة الأدمن');
  html+='<div class="stats"><div class="stat s1"><div class="n">'+S.orgs.length+'</div><div class="l">منظّم</div></div>'
  +'<div class="stat s2"><div class="n">'+S.allCamps.length+'</div><div class="l">كامب</div></div>'
  +'<div class="stat s3"><div class="n">'+money(S.total)+'</div><div class="l">إجمالي البدلات</div></div></div>';
  html+='<div class="tabs">'+tabs.map(t=>'<button class="'+(S.tab===t[0]?'active':'')+'" onclick="S.tab=\''+t[0]+'\';renderAdmin()">'+t[1]+'</button>').join('')+'</div>';
- html+={orgs:tabOrgs,camps:tabCamps,att:tabAtt,beneficiaries:beneficiariesSection,audit:auditSection,evals:tabEvals,idreview:idReviewSection,import:tabImport,settings:tabSettings}[S.tab]();
+ html+={orgs:tabOrgs,camps:tabCamps,att:tabAtt,beneficiaries:beneficiariesSection,inventory:inventorySection,audit:auditSection,evals:tabEvals,idreview:idReviewSection,import:tabImport,settings:tabSettings}[S.tab]();
  app.innerHTML=html;
 }
 function committeeOptions(sel){return COMMITTEES.map(c=>'<option '+(c===sel?'selected':'')+'>'+esc(c)+'</option>').join('');}
@@ -2934,6 +3249,7 @@ function tabCamps(){
   +'<div class="muted">'+esc(c.label||'')+(c.day?' · '+esc(c.day):'')+'</div>'
   +'<div class="actions"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="editCamp(\''+esc(c.id)+'\')">تعديل</button>'
   +'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="toggleCamp(\''+esc(c.id)+'\','+(c.active?0:1)+',this)">'+(c.active?'اقفل التسجيل':'افتح التسجيل')+'</button>'
+  +(S.admin?'<button class="btn btn-danger btn-sm" style="width:auto" onclick="delCamp(\''+esc(c.number)+'\',this)">🗑️ حذف الكامب</button>':'')
   +'</div></div>').join('');
  return html+'</div>';
 }
@@ -2964,6 +3280,15 @@ async function toggleCamp(id,active,btn){const c=S.allCamps.find(x=>String(x.id)
  try{const j=await post('/api/a/camp/upd',{id,active});if(j.camps)S.allCamps=j.camps;else if(c)c.active=active;
   saveCache();renderCampsContext();toastOk(active?'تم فتح التسجيل ✓':'تم قفل التسجيل ✓');}
  catch(e){clearBusy(btn);if(c)c.active=prev;renderCampsContext();showMsg('camp-msg',e.message);toastError(e.message);}}
+async function delCamp(no,btn){
+ if(!S.admin)return;
+ if(!confirm('تحذف كامب '+no+' نهائياً؟\nالحذف ده مش هيترجع، والكامب هيتشال من القائمة ومحدش هيقدر يسجّل فيه.'))return;
+ setBusy(btn,'جاري الحذف...');toastLoading('جاري حذف الكامب...');
+ try{const j=await post('/api/a/camp/del',{no:String(no)});
+  if(j.camps)S.allCamps=j.camps;else S.allCamps=S.allCamps.filter(c=>String(c.number)!==String(no));
+  if(S.editingCamp&&String(S.editingCamp.number)===String(no))S.editingCamp=null;
+  saveCache();renderCampsContext();showMsg('camp-msg','تم حذف كامب '+no+' نهائياً ✓',true);toastOk('تم حذف الكامب ✓');}
+ catch(e){clearBusy(btn);showMsg('camp-msg',e.message);toastError(e.message);}}
 function allowancesSection(readOnly){
  let html='<div class="card"><h3 style="margin-bottom:12px">'+(readOnly?'💰 تقرير البدلات':'بدلات المنظمين')+'</h3>'
  +(readOnly?'<p class="muted" style="margin-bottom:12px">للعرض والطباعة والتنزيل بس — من غير تعديل أو حذف.</p>':'')
