@@ -431,7 +431,7 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
 
 /* ---------- الطباعة / PDF ---------- */
 #print-area{display:none}
-@page{size:A4 landscape;margin:12mm 10mm}
+@page{size:A4 landscape;margin:9mm 8mm}
 @media print{
   body{background:#fff}
   body::before{display:none!important;content:none}
@@ -439,10 +439,10 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
   #print-area{display:block;padding:0;color:#000;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   #print-area>*:not(.p-watermark){position:relative;z-index:1}
   #print-area .p-watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:150mm;max-width:62%;opacity:.07;z-index:0;pointer-events:none}
-  #print-area .p-head{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:2px solid #14532d;padding-bottom:8px;margin-bottom:10px}
-  #print-area .p-logo{width:150px;height:72px;object-fit:contain;flex:0 0 auto;display:block}
+  #print-area .p-head{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:2px solid #14532d;padding-bottom:5px;margin-bottom:7px}
+  #print-area .p-logo{width:122px;height:56px;object-fit:contain;flex:0 0 auto;display:block}
   #print-area .p-title{text-align:center;flex:1}
-  #print-area h2{font-size:20px;margin:0 0 4px}
+  #print-area h2{font-size:18px;margin:0 0 2px}
   #print-area .p-sub{font-size:13px;color:#333}
   #print-area .p-meta{font-size:12px;color:#444;text-align:left;direction:ltr;flex:0 0 auto}
   #print-area table{width:100%;border-collapse:collapse;font-size:12.5px}
@@ -450,21 +450,21 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
   #print-area tr{page-break-inside:avoid}
   #print-area th,#print-area td{border:1px solid #999;padding:6px 8px;text-align:right}
   #print-area th{background:#e8f3e8}
-  #print-area td.sig{height:52px;min-width:175px;width:24%}
-  #print-area tr.sig-row td{height:52px}
+  #print-area td.sig{height:46px;min-width:175px;width:24%}
+  #print-area tr.sig-row td{height:46px}
   #print-area table.sig-table{table-layout:fixed}
   #print-area td.phone,#print-area td.txt{direction:ltr;text-align:center;white-space:nowrap}
   #print-area th{text-align:center}
-  #print-area .p-total{margin-top:12px;font-weight:800;font-size:15px}
+  #print-area .p-total{margin-top:8px;font-weight:800;font-size:15px;page-break-inside:avoid;break-inside:avoid;page-break-before:avoid;break-before:avoid}
 
   #print-area .id-camp-title{font-size:16px;font-weight:900;margin:8px 0 6px;color:#14532d}
-  #print-area .id-card-block{border:1.5px solid #999;border-radius:8px;padding:7px 10px;margin:0 0 8px;height:80mm;box-sizing:border-box;page-break-inside:avoid;overflow:hidden}
+  #print-area .id-card-block{border:1.5px solid #999;border-radius:8px;padding:7px 10px;margin:0 0 8px;height:76mm;box-sizing:border-box;page-break-inside:avoid;overflow:hidden}
   #print-area .id-card-info{font-size:13px;line-height:1.55;margin-bottom:5px}
   #print-area .id-card-info b{font-size:15px}
   #print-area .id-card-imgs{display:flex;gap:10px}
   #print-area .id-card-img{flex:1;text-align:center;font-size:12px;font-weight:800}
-  #print-area .id-card-img img{width:100%;height:57mm;object-fit:contain;border:1px solid #ccc;background:#fff}
-  #print-area .id-card-missing{height:57mm;border:1.5px dashed #bbb;display:flex;align-items:center;justify-content:center;color:#777;font-size:16px;background:#fafafa}
+  #print-area .id-card-img img{width:100%;height:53mm;object-fit:contain;border:1px solid #ccc;background:#fff}
+  #print-area .id-card-missing{height:53mm;border:1.5px dashed #bbb;display:flex;align-items:center;justify-content:center;color:#777;font-size:16px;background:#fafafa}
   #print-area .id-page-break{page-break-after:always;height:0}
   #print-area .id-camp-break{page-break-before:always}
 }
@@ -533,8 +533,8 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 .check-row input{width:21px;height:21px;accent-color:var(--green-deep)}
 .companion-row{display:flex;gap:8px;margin-bottom:9px}.companion-row input{flex:1}
 .ben-success{text-align:center;padding:18px 6px}.ben-success .big{font-size:54px}
-@media print{#print-area .ben-branch{page-break-after:always}#print-area .ben-branch:last-child{page-break-after:auto}
- #print-area .ben-branch-title{font-size:17px;font-weight:900;margin:4px 0 9px;color:#14532d}
+@media print{#print-area .ben-branch{page-break-before:always;break-before:page}#print-area .ben-branch:first-of-type{page-break-before:auto;break-before:auto}
+ #print-area .ben-branch-title{font-size:16px;font-weight:900;margin:2px 0 6px;color:#14532d}
  #print-area tr.ben-subtotal td{background:#e8f3e8;font-weight:900}}
 /* ---------- زر تثبيت التطبيق (PWA) ---------- */
 .install-btn{
@@ -1060,7 +1060,7 @@ function xlDoc(body,extraCss){
   +'td.phone{direction:ltr;text-align:center;white-space:nowrap;mso-number-format:\\@}'
   +'td.num{text-align:center}'
   +'tr.ben-subtotal td{background:#dcead6;font-weight:bold;height:28pt}'
-  +'.branch-section{page-break-after:always}.branch-section:last-child{page-break-after:auto}'
+  +'.branch-section{page-break-before:always}.branch-section:first-of-type{page-break-before:auto}'
   +(extraCss||'')+'</style></head><body>'+body+'</body></html>';
 }
 
@@ -1140,7 +1140,8 @@ function buildIdCardsPrintHtml(rows){
  let html=printWatermarkHtml()+'<div class="p-head">'+reportLogoImgHtml()
   +'<div class="p-title"><h2>'+esc(idCardsTitle())+'</h2>'
   +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
-  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
+  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
+  +'<div class="p-total" style="margin:0 0 6px">إجمالي المنظمين: '+rows.length+'</div>';
  let camp=null,inCamp=0;
  rows.forEach((r,i)=>{
   if(multi&&r.camp_no!==camp){
@@ -1153,7 +1154,6 @@ function buildIdCardsPrintHtml(rows){
   inCamp++;
   if(inCamp%2===0&&i<rows.length-1&&(!multi||rows[i+1].camp_no===camp))html+='<div class="id-page-break"></div>';
  });
- html+='<div class="p-total">إجمالي المنظمين: '+rows.length+'</div>';
  return html;
 }
 function buildIdCardsExcelHtml(rows){
@@ -2346,10 +2346,12 @@ function benTableHtml(kind,g,escFn,forExcel){
 function buildBeneficiariesPrintHtml(kind){
  const groups=beneficiaryGroups();
  const grand=groups.reduce((a,g)=>a+benAllowancesTotal(g.rows),0);
- let html=groups.map(g=>'<section class="ben-branch">'+benHeadHtml(kind,g.camp)
+ let html=groups.map((g,gi)=>'<section class="ben-branch">'+benHeadHtml(kind,g.camp)
   +'<div class="ben-branch-title">فرع '+esc(g.branch)+' — '+benGroupCountLabel(g)+'</div>'
-  +benTableHtml(kind,g,esc)+'</section>').join('');
- if(kind==='allowances')html+='<div class="p-total">الإجمالي العام: '+money(grand)+'</div>';
+  +benTableHtml(kind,g,esc)
+  +(kind==='allowances'&&gi===groups.length-1
+    ?'<div class="p-total">الإجمالي العام: '+money(grand)+'</div>':'')
+  +'</section>').join('');
  return printWatermarkHtml()+html;
 }
 function printBeneficiaries(kind){
