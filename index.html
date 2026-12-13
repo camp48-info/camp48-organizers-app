@@ -450,7 +450,11 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
   #print-area tr{page-break-inside:avoid}
   #print-area th,#print-area td{border:1px solid #999;padding:6px 8px;text-align:right}
   #print-area th{background:#e8f3e8}
-  #print-area td.sig{height:40px;min-width:130px}
+  #print-area td.sig{height:52px;min-width:175px;width:24%}
+  #print-area tr.sig-row td{height:52px}
+  #print-area table.sig-table{table-layout:fixed}
+  #print-area td.phone,#print-area td.txt{direction:ltr;text-align:center;white-space:nowrap}
+  #print-area th{text-align:center}
   #print-area .p-total{margin-top:12px;font-weight:800;font-size:15px}
 
   #print-area .id-camp-title{font-size:16px;font-weight:900;margin:8px 0 6px;color:#14532d}
@@ -1010,32 +1014,79 @@ async function printWhenReady(){
  window.print();
 }
 
+
+/* ===== تنسيق إكسيل موحّد لكل التقارير =====
+   ملف .xls بصيغة HTML: إكسيل ما بيعرضش صور data-URL (بيطلع «linked image cannot be displayed»)،
+   فالهيدر نص منسّق بدل صورة اللوجو، والأعمدة بعرض ثابت بالبوينت (عدد الحروف × 7 تقريباً)،
+   والتليفون/الـ ID كنص بصيغة ="0100..." عشان الصفر اللي في الأول ما يضيعش. */
+const XL_COL_PT={num:42,name:224,committee:126,role:112,branch:112,phone:112,allowances:98,signature:196,
+ id:112,notes:196,companions:196,photo:336,time:140,code:112,action:196,details:420};
+function xlEsc(v){return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function xlColGroup(keys){
+ return '<colgroup>'+keys.map(k=>{const w=XL_COL_PT[k]||112;
+  return '<col style="mso-width-source:userset;width:'+w+'pt" width="'+w+'">';}).join('')+'</colgroup>';
+}
+function xlTh(label,key){const w=XL_COL_PT[key]||112;
+ return '<th width="'+w+'" style="width:'+w+'pt">'+xlEsc(label)+'</th>';}
+/* رقم كنص بصيغة ="0100..." عشان إكسيل ما ياكلش الصفر اللي في الأول */
+function xlTextCell(v,cls){return '<td class="'+(cls||'txt')+'">="'+xlEsc(v)+'"</td>';}
+function xlHeadRows(title,colspan){
+ return '<tr><td class="xl-brand" colspan="'+colspan+'">إدارة رسالة أعمدة</td></tr>'
+  +'<tr><td class="xl-sub" colspan="'+colspan+'">طريق جديد ... لتقوية العواميد</td></tr>'
+  +'<tr><td class="xl-title" colspan="'+colspan+'">'+xlEsc(title)+'</td></tr>'
+  +'<tr><td class="xl-date" colspan="'+colspan+'">'+xlEsc(new Date().toLocaleDateString('ar-EG'))+'</td></tr>';
+}
+function xlDoc(body,extraCss){
+ return '<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="utf-8">'
+  +'<!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>'
+  +'<x:Name>كامب 48</x:Name><x:WorksheetOptions><x:PageSetup>'
+  +'<x:Layout x:Orientation="Landscape" x:FitToPage="1"/>'
+  +'<x:FitToWidth>1</x:FitToWidth><x:FitToHeight>0</x:FitToHeight>'
+  +'</x:PageSetup><x:Print><x:PaperSizeIndex>9</x:PaperSizeIndex></x:Print>'
+  +'</x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->'
+  +'<style>@page{size:A4 landscape;mso-page-orientation:landscape;margin:12mm 10mm}'
+  +'body{font-family:Calibri,Arial,sans-serif}'
+  +'table{border-collapse:collapse;table-layout:fixed}'
+  +'th,td{border:1px solid #8a8a8a;padding:6px 8px;text-align:right;font-size:12pt;vertical-align:middle;word-wrap:break-word}'
+  +'th{background:#dcead6;font-weight:bold;text-align:center;height:26pt}'
+  +'.xl-brand{font-size:18pt;font-weight:bold;color:#7a1226;text-align:center;border:none;height:30pt}'
+  +'.xl-sub{font-size:12pt;color:#14532d;text-align:center;border:none;height:20pt}'
+  +'.xl-title{font-size:16pt;font-weight:bold;text-align:center;border:none;height:28pt}'
+  +'.xl-date{text-align:center;border:none;height:20pt}'
+  +'.xl-branch{background:#dcead6;font-weight:bold;font-size:14pt;color:#14532d;height:28pt}'
+  +'.xl-total,.total,.p-total{font-weight:bold;font-size:13pt;background:#eef5ea;height:28pt}'
+  +'tr.sig-row td{height:36pt}td.sig{height:36pt}'
+  +'.txt{mso-number-format:\\@}'
+  +'td.phone{direction:ltr;text-align:center;white-space:nowrap;mso-number-format:\\@}'
+  +'td.num{text-align:center}'
+  +'tr.ben-subtotal td{background:#dcead6;font-weight:bold;height:28pt}'
+  +'.branch-section{page-break-after:always}.branch-section:last-child{page-break-after:auto}'
+  +(extraCss||'')+'</style></head><body>'+body+'</body></html>';
+}
+
 function downloadCsv(){
- const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const camp=(S.allCamps||[]).find(c=>String(c.id)===String(S.entryCamp));
  const cols=getReportColumns();
- const head=cols.map(c=>c.label);
- const rows=sortedEntries().map((r,i)=>cols.map(c=>c.val(r,i)));
- const logoUrl=reportLogoUrl();
  const title='كامب 48 — بدلات المنظمين'+(camp?' · كامب '+camp.number:'');
- const html='<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="utf-8">'
-  +'<style>@page{size:A4 landscape;mso-page-orientation:landscape;margin:12mm 10mm}'
-  +'body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse;width:100%}'
-  +'th,td{border:1px solid #999;padding:6px 8px;text-align:right;font-size:12pt}'
-  +'th{background:#e8f3e8}.sig{height:34pt;min-width:110pt}.total{font-weight:bold;font-size:14pt}</style></head><body>'
-  +(logoUrl?'<div style="text-align:center"><img src="'+escHtml(logoUrl)+'" width="128" height="96" alt="إدارة رسالة أعمدة"></div>':'')
-  +'<h2 style="text-align:center">'+escHtml(title)+'</h2>'
-  +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
-  +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
-  +'<table><thead><tr>'+head.map(h=>'<th>'+escHtml(h)+'</th>').join('')+'</tr></thead><tbody>'
-  +rows.map(r=>'<tr>'+r.map((v,i)=>'<td'+(cols[i].key==='signature'?' class="sig"':'')+'>'+escHtml(v)+'</td>').join('')+'</tr>').join('')
-  +'</tbody></table><p class="total">الإجمالي: '+escHtml(S.total||0)+' · '+rows.length+' منظّم</p></body></html>';
+ const cell=(c,r,i)=>{
+  const v=c.val(r,i);
+  if(c.key==='phone')return xlTextCell(normPhone(v),'phone');
+  if(c.key==='signature')return '<td class="sig"></td>';
+  if(c.key==='num'||c.key==='allowances')return '<td class="num">'+xlEsc(v)+'</td>';
+  return '<td>'+xlEsc(v)+'</td>';
+ };
+ const body='<table>'+xlColGroup(cols.map(c=>c.key))
+  +xlHeadRows(title,cols.length)
+  +'<tr>'+cols.map(c=>xlTh(c.label,c.key)).join('')+'</tr>'
+  +sortedEntries().map((r,i)=>'<tr'+(cols.some(c=>c.key==='signature')?' class="sig-row" height="48" style="height:36pt"':'')+'>'
+    +cols.map(c=>cell(c,r,i)).join('')+'</tr>').join('')
+  +'<tr><td class="xl-total" colspan="'+cols.length+'">الإجمالي: '+xlEsc(S.total||0)
+  +' · '+sortedEntries().length+' منظّم</td></tr></table>';
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'}));
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+xlDoc(body)],{type:'application/vnd.ms-excel;charset=utf-8'}));
  a.download='camp48-allowances-A4.xls';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
-
 
 /* ===== كشف بطايق المنظمين المسجلين في الكامب (PDF + إكسيل) ===== */
 function idCardRows(){
@@ -1106,29 +1157,23 @@ function buildIdCardsPrintHtml(rows){
  return html;
 }
 function buildIdCardsExcelHtml(rows){
- const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const logoUrl=reportLogoUrl();
- const img=(src,label)=>src?'<img src="'+escHtml(src)+'" width="320" height="200" alt="'+label+'">':'مش مرفوعة';
+ const img=(src,label)=>src?'<img src="'+xlEsc(src)+'" width="320" height="200" alt="'+label+'">':'مش مرفوعة';
  let camp=null,body='';
  rows.forEach((r,i)=>{
   if(!S.entryCamp&&r.camp_no!==camp){camp=r.camp_no;
-   body+='<tr><td colspan="4" class="camp">كامب '+escHtml(camp)+' — '+rows.filter(x=>x.camp_no===camp).length+' منظّم</td></tr>';}
-  body+='<tr><td>'+(i+1)+'</td><td><b>'+escHtml(r.name)+'</b></td>'
+   body+='<tr><td colspan="4" class="xl-branch">كامب '+xlEsc(camp)+' — '
+    +rows.filter(x=>x.camp_no===camp).length+' منظّم</td></tr>';}
+  body+='<tr height="210" style="height:158pt"><td class="num">'+(i+1)+'</td><td><b>'+xlEsc(r.name)+'</b></td>'
    +'<td class="photo">'+img(r.front,'وش البطاقة')+'</td><td class="photo">'+img(r.back,'ضهر البطاقة')+'</td></tr>';
  });
- return '<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="utf-8">'
-  +'<style>@page{size:A4 landscape;mso-page-orientation:landscape;margin:12mm 10mm}'
-  +'body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse;width:100%}'
-  +'th,td{border:1px solid #999;padding:6px 8px;text-align:right;font-size:12pt;vertical-align:middle}'
-  +'th{background:#e8f3e8}.camp{background:#d9ead3;font-weight:bold;font-size:14pt}'
-  +'td.photo{width:330px;height:210px;text-align:center}.total{font-weight:bold;font-size:14pt}</style></head><body>'
-  +(logoUrl?'<div style="text-align:center"><img src="'+escHtml(logoUrl)+'" width="128" height="96" alt="إدارة رسالة أعمدة"></div>':'')
-  +'<h2 style="text-align:center">'+escHtml(idCardsTitle())+'</h2>'
-  +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
-  +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
-  +'<table><thead><tr><th>#</th><th>الاسم</th><th>وش البطاقة</th><th>ضهر البطاقة</th></tr></thead><tbody>'
-  +body+'</tbody></table><p class="total">إجمالي المنظمين: '+rows.length+'</p></body></html>';
+ const table='<table>'+xlColGroup(['num','name','photo','photo'])
+  +xlHeadRows(idCardsTitle(),4)
+  +'<tr>'+xlTh('#','num')+xlTh('الاسم','name')+xlTh('وش البطاقة','photo')+xlTh('ضهر البطاقة','photo')+'</tr>'
+  +body
+  +'<tr><td class="xl-total" colspan="4">إجمالي المنظمين: '+rows.length+'</td></tr></table>';
+ return xlDoc(table,'td.photo{text-align:center}');
 }
+
 async function exportIdCards(kind,btn){
  const rows=idCardRows();
  if(!rows.length){toastError('مافيش منظّمين مسجلين في الكامب ده لسه.');msg('att-admin-msg','مافيش منظّمين مسجلين في الكامب ده لسه.');return;}
@@ -2233,21 +2278,41 @@ function benHeadHtml(kind,camp){
   +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
 }
-function benTableHtml(kind,g,escFn){
+function benTableHtml(kind,g,escFn,forExcel){
  const subtotal=g.rows.reduce((a,b)=>a+Number(b.allowances||0),0);
- if(kind==='housing')
-  return '<table><thead><tr><th>#</th><th>رقم ID</th><th>الاسم</th><th>التليفون</th><th>الفرع</th><th>ملاحظات</th><th>أسماء المرافقين</th></tr></thead><tbody>'
-   +g.rows.map((b,i)=>'<tr><td>'+(i+1)+'</td><td>'+escFn(b.idNumber)+'</td><td><b>'+escFn(b.name)+'</b></td>'
-    +'<td>'+escFn(b.phone)+'</td><td>'+escFn(b.branch)+'</td><td>'+escFn(b.notes||'—')+'</td>'
+ const txtCell=v=>forExcel?xlTextCell(v,'txt'):'<td class="txt">'+escFn(v)+'</td>';
+ const phoneCell=v=>forExcel?xlTextCell(normPhone(v),'phone')
+  :'<td class="phone">'+escFn(normPhone(v))+'</td>';
+ if(kind==='housing'){
+  const keys=['num','id','name','phone','branch','notes','companions'];
+  const colgroup=forExcel?xlColGroup(keys)
+   :'<colgroup><col style="width:5%"><col style="width:12%"><col style="width:24%"><col style="width:14%">'
+    +'<col style="width:12%"><col style="width:16%"><col style="width:17%"></colgroup>';
+  const th=(label,key)=>forExcel?xlTh(label,key):'<th>'+label+'</th>';
+  return '<table>'+colgroup+'<thead><tr>'+th('#','num')+th('رقم ID','id')+th('الاسم','name')
+   +th('التليفون','phone')+th('الفرع','branch')+th('ملاحظات','notes')+th('أسماء المرافقين','companions')
+   +'</tr></thead><tbody>'
+   +g.rows.map((b,i)=>'<tr><td class="num">'+(i+1)+'</td>'+txtCell(b.idNumber)+'<td><b>'+escFn(b.name)+'</b></td>'
+    +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td><td>'+escFn(b.notes||'—')+'</td>'
     +'<td>'+escFn((b.companions||[]).join('، ')||'—')+'</td></tr>').join('')
    +'</tbody></table><div class="p-total">فرع '+escFn(g.branch)+': '+g.rows.length+' مستفيد</div>';
- return '<table><thead><tr><th>#</th><th>الاسم</th><th>رقم التليفون</th><th>الفرع</th><th>البدلات</th><th>التوقيع</th></tr></thead><tbody>'
-  +g.rows.map((b,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+escFn(b.name)+'</b></td><td>'+escFn(b.phone)+'</td>'
-   +'<td>'+escFn(b.branch)+'</td><td>'+escFn(Number(b.allowances||0).toLocaleString('ar-EG'))+'</td><td class="sig"></td></tr>').join('')
+ }
+ const keys=['num','name','phone','branch','allowances','signature'];
+ const colgroup=forExcel?xlColGroup(keys)
+  :'<colgroup><col style="width:5%"><col style="width:30%"><col style="width:16%"><col style="width:13%">'
+   +'<col style="width:12%"><col style="width:24%"></colgroup>';
+ const th=(label,key)=>forExcel?xlTh(label,key):'<th>'+label+'</th>';
+ return '<table class="sig-table">'+colgroup+'<thead><tr>'+th('#','num')+th('الاسم','name')
+  +th('رقم التليفون','phone')+th('الفرع','branch')+th('البدلات','allowances')+th('التوقيع','signature')
+  +'</tr></thead><tbody>'
+  +g.rows.map((b,i)=>'<tr class="sig-row" height="48" style="height:36pt"><td class="num">'+(i+1)+'</td><td><b>'+escFn(b.name)+'</b></td>'
+   +phoneCell(b.phone)
+   +'<td>'+escFn(b.branch)+'</td><td class="num">'+escFn(Number(b.allowances||0).toLocaleString('ar-EG'))+'</td><td class="sig"></td></tr>').join('')
   +'<tr class="ben-subtotal"><td colspan="4">إجمالي فرع '+escFn(g.branch)+' ('+g.rows.length+' مستفيد)</td>'
-  +'<td>'+escFn(subtotal.toLocaleString('ar-EG'))+'</td><td></td></tr>'
+  +'<td class="num">'+escFn(subtotal.toLocaleString('ar-EG'))+'</td><td></td></tr>'
   +'</tbody></table>';
 }
+
 function buildBeneficiariesPrintHtml(kind){
  const groups=beneficiaryGroups();
  const grand=groups.reduce((a,g)=>a+g.rows.reduce((x,b)=>x+Number(b.allowances||0),0),0);
@@ -2263,27 +2328,33 @@ function printBeneficiaries(kind){
  printWhenReady();
 }
 function buildBeneficiariesExcelHtml(kind){
- const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const logoUrl=reportLogoUrl();
  const groups=beneficiaryGroups();
  const grand=groups.reduce((a,g)=>a+g.rows.reduce((x,b)=>x+Number(b.allowances||0),0),0);
- const sections=groups.map(g=>'<div class="branch-section">'
-  +(logoUrl?'<div style="text-align:center"><img src="'+escHtml(logoUrl)+'" width="128" height="96" alt="إدارة رسالة أعمدة"></div>':'')
-  +'<h2 style="text-align:center">'+escHtml(benReportTitle(kind,g.camp))+'</h2>'
-  +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
-  +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
-  +'<h3>فرع '+escHtml(g.branch)+' — '+g.rows.length+' مستفيد</h3>'
-  +benTableHtml(kind,g,escHtml)+'</div>').join('');
- return '<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="utf-8">'
-  +'<style>@page{size:A4 landscape;mso-page-orientation:landscape;margin:12mm 10mm}'
-  +'body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse;width:100%}'
-  +'th,td{border:1px solid #999;padding:6px 8px;text-align:right;font-size:12pt}'
-  +'th{background:#e8f3e8}td.sig{height:34pt;min-width:110pt}.total,.p-total{font-weight:bold;font-size:14pt}'
-  +'tr.ben-subtotal td{background:#e8f3e8;font-weight:bold}'
-  +'.branch-section{page-break-after:always}.branch-section:last-child{page-break-after:auto}</style></head><body>'
-  +sections+(kind==='allowances'?'<p class="total">الإجمالي العام: '+escHtml(grand.toLocaleString('ar-EG'))+' جنيه</p>':'')
-  +'</body></html>';
+ const colspan=kind==='housing'?7:6;
+ const sections=groups.map(g=>{
+  /* جدول التسكين فيه سطر إجمالي تحت الجدول، نشيله من نسخة الإكسيل ونحطه سطر مدمج */
+  let table=benTableHtml(kind,g,xlEsc,true);
+  let foot='';
+  if(kind==='housing'){
+   table=table.replace(/<div class="p-total">[\s\S]*?<\/div>$/,'');
+   foot='<tr><td class="xl-total" colspan="'+colspan+'">فرع '+xlEsc(g.branch)+': '
+    +g.rows.length+' مستفيد</td></tr>';
+  }
+  /* الهيدر والعنوان والفرع سطور مدمجة جوّه نفس الجدول عشان العرض يفضل مظبوط */
+  table=table.replace(/(<colgroup>[\s\S]*?<\/colgroup>)/,
+   '$1'+xlHeadRows(benReportTitle(kind,g.camp),colspan)
+   +'<tr><td class="xl-branch" colspan="'+colspan+'">فرع '+xlEsc(g.branch)
+   +' — '+g.rows.length+' مستفيد</td></tr>');
+  if(foot)table=table.replace(/<\/tbody><\/table>$/,foot+'</tbody></table>');
+  return '<div class="branch-section">'+table+'</div>';
+ }).join('');
+ const total=kind==='allowances'
+  ?'<table>'+xlColGroup(['num','name','phone','branch','allowances','signature'])
+   +'<tr><td class="xl-total" colspan="6">الإجمالي العام: '
+   +xlEsc(grand.toLocaleString('ar-EG'))+' جنيه</td></tr></table>':'';
+ return xlDoc(sections+total);
 }
+
 function downloadBeneficiariesExcel(kind){
  if(!beneficiaryGroups().length){toastError('مافيش مستفيدين في الكامب ده لسه.');msg('ben-admin-msg','مافيش مستفيدين في الكامب ده لسه.');return;}
  const a=document.createElement('a');
@@ -2372,26 +2443,22 @@ function auditSection(){
 }
 function downloadAuditExcel(){
  if(!S.admin)return;
- const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const list=filteredAuditMoves();
- const html='<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="utf-8">'
-  +'<style>@page{size:A4 landscape;mso-page-orientation:landscape;margin:12mm 10mm}'
-  +'body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse;width:100%}'
-  +'th,td{border:1px solid #999;padding:6px 8px;text-align:right;font-size:12pt;vertical-align:top}'
-  +'th{background:#e8f3e8}.total{font-weight:bold;font-size:14pt}</style></head><body>'
-  +(reportLogoUrl()?'<div style="text-align:center"><img src="'+escHtml(reportLogoUrl())+'" width="128" height="96" alt="إدارة رسالة أعمدة"></div>':'')
-  +'<h2 style="text-align:center">كامب 48 — تقرير الحركات</h2>'
-  +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
-  +'<table><thead><tr><th>الوقت</th><th>المستخدم</th><th>الكود</th><th>الحركة</th><th>التفاصيل</th></tr></thead><tbody>'
-  +list.map(m=>'<tr><td>'+escHtml(m.at)+'</td><td>'+escHtml(m.name)+'</td><td>'+escHtml(m.code)
-   +'</td><td>'+escHtml(m.action)+'</td><td>'+escHtml(m.details)+'</td></tr>').join('')
-  +'</tbody></table><p class="total">الحركات: '+list.length+'</p></body></html>';
+ const body='<table>'+xlColGroup(['time','name','code','action','details'])
+  +xlHeadRows('كامب 48 — تقرير الحركات',5)
+  +'<tr>'+xlTh('الوقت','time')+xlTh('المستخدم','name')+xlTh('الكود','code')+xlTh('الحركة','action')+xlTh('التفاصيل','details')+'</tr>'
+  +list.map(m=>'<tr>'+xlTextCell(m.at)+'<td>'+xlEsc(m.name)
+   +'</td>'+xlTextCell(m.code)+'<td>'+xlEsc(m.action)
+   +'</td><td>'+xlEsc(m.details)+'</td></tr>').join('')
+  +'<tr><td class="xl-total" colspan="5">الحركات: '+list.length+'</td></tr></table>';
  const a=document.createElement('a');
- a.href=URL.createObjectURL(new Blob(['\ufeff'+html],{type:'application/vnd.ms-excel;charset=utf-8'}));
+ a.href=URL.createObjectURL(new Blob(['\ufeff'+xlDoc(body,'td{vertical-align:top}')],
+  {type:'application/vnd.ms-excel;charset=utf-8'}));
  a.download='camp48-audit-report.xls';a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
  toastOk('تم تنزيل تقرير الحركات إكسيل ✓');
 }
+
 function renderAdmin(){
  const tabs=[['orgs','المنظّمين'],['camps','الكامبات'],['att','البدلات'],['beneficiaries','🏕️ المستفيدين'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','استيراد'],['settings','الإعدادات']];
  let html=topbar('لوحة الأدمن');
@@ -2646,8 +2713,12 @@ function printAtt(cols){
  +'<div class="p-title"><h2>كامب 48 — بدلات المنظمين'+(camp?' · كامب '+esc(camp.number):'')+'</h2>'
  +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
- +'<table><thead><tr>'+cols.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'
- +sortedEntries().map((r,i)=>'<tr>'+cols.map(c=>'<td'+(c.key==='signature'?' class="sig"':'')+'>'+esc(c.key==='allowances'?money(c.val(r,i)):c.val(r,i))+'</td>').join('')+'</tr>').join('')
+ +'<table class="sig-table"><colgroup>'+cols.map(c=>'<col style="width:'
+   +({num:5,name:26,committee:15,role:12,branch:13,phone:15,allowances:12,signature:24}[c.key]||14)+'%">').join('')+'</colgroup>'
+ +'<thead><tr>'+cols.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'
+ +sortedEntries().map((r,i)=>'<tr'+(cols.some(c=>c.key==='signature')?' class="sig-row" height="48" style="height:36pt"':'')+'>'
+   +cols.map(c=>'<td'+(c.key==='signature'?' class="sig"':c.key==='phone'?' class="phone"':'')+'>'
+   +esc(c.key==='allowances'?money(c.val(r,i)):c.key==='phone'?normPhone(c.val(r,i)):c.val(r,i))+'</td>').join('')+'</tr>').join('')
  +'</tbody></table><div class="p-total">الإجمالي: '+money(S.total)+' · '+S.entries.length+' منظّم</div>';
  printWhenReady();
 }
