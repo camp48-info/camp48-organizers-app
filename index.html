@@ -2215,7 +2215,7 @@ function beneficiariesSection(){
  if(!S.beneficiaries){setTimeout(loadBeneficiaries,0);
   return '<div class="card"><div class="loading-box"><span class="spinner"></span>جاري تحميل المستفيدين...</div></div>';}
  const list=filteredBeneficiaries();
- const total=list.reduce((a,b)=>a+Number(b.allowances||0),0);
+ const total=benAllowancesTotal(list);
  let html='<div class="card"><h3 style="margin-bottom:6px">🏕️ المستفيدين</h3>'
   +'<p class="muted" style="margin-bottom:12px">كشف التسكين وتقرير بدلات الفروع، وكل فرع في صفحة لوحده.</p>'
   +'<div class="msg" id="ben-admin-msg"></div>'
@@ -2272,6 +2272,27 @@ function beneficiaryGroups(){
 function benReportTitle(kind,camp){
  return 'كامب 48 — '+(kind==='housing'?'كشف التسكين':'تقرير بدلات الفروع')+' · كامب '+camp;
 }
+function benCompanionNames(b){
+ if(Array.isArray(b.companions))return b.companions.map(x=>String(x).trim()).filter(Boolean);
+ return b.companions?String(b.companions).split(/[\n،,]/).map(x=>x.trim()).filter(Boolean):[];
+}
+/* صفوف التقارير: المستفيد وبعده كل مرافق في صف لوحده؛ (مرافق) في التسكين بس، وبدلات الفروع الاسم بس */
+function benExpandedRows(g){
+ const out=[];
+ (g.rows||[]).forEach(b=>{
+  out.push({b,companion:null});
+  benCompanionNames(b).forEach(name=>out.push({b,companion:name}));
+ });
+ return out;
+}
+function benGroupCountLabel(g){
+ const companions=(g.rows||[]).reduce((a,b)=>a+benCompanionNames(b).length,0);
+ return g.rows.length+' مستفيد'+(companions?' + '+companions+' مرافق':'');
+}
+/* المرافق بياخد نفس بدل المستفيد وبيتحسب في الإجمالي */
+function benAllowancesTotal(rows){
+ return (rows||[]).reduce((a,b)=>a+Number(b.allowances||0)*(1+benCompanionNames(b).length),0);
+}
 function benHeadHtml(kind,camp){
  return '<div class="p-head">'+reportLogoImgHtml()
   +'<div class="p-title"><h2>'+esc(benReportTitle(kind,camp))+'</h2>'
@@ -2279,7 +2300,7 @@ function benHeadHtml(kind,camp){
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
 }
 function benTableHtml(kind,g,escFn,forExcel){
- const subtotal=g.rows.reduce((a,b)=>a+Number(b.allowances||0),0);
+ const subtotal=benAllowancesTotal(g.rows);
  const txtCell=v=>forExcel?xlTextCell(v,'txt'):'<td class="txt">'+escFn(v)+'</td>';
  const phoneCell=v=>forExcel?xlTextCell(normPhone(v),'phone')
   :'<td class="phone">'+escFn(normPhone(v))+'</td>';
@@ -2292,10 +2313,15 @@ function benTableHtml(kind,g,escFn,forExcel){
   return '<table>'+colgroup+'<thead><tr>'+th('#','num')+th('رقم ID','id')+th('الاسم','name')
    +th('التليفون','phone')+th('الفرع','branch')+th('ملاحظات','notes')+th('أسماء المرافقين','companions')
    +'</tr></thead><tbody>'
-   +g.rows.map((b,i)=>'<tr><td class="num">'+(i+1)+'</td>'+txtCell(b.idNumber)+'<td><b>'+escFn(b.name)+'</b></td>'
-    +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td><td>'+escFn(b.notes||'—')+'</td>'
-    +'<td>'+escFn((b.companions||[]).join('، ')||'—')+'</td></tr>').join('')
-   +'</tbody></table><div class="p-total">فرع '+escFn(g.branch)+': '+g.rows.length+' مستفيد</div>';
+   +benExpandedRows(g).map((r,i)=>{const b=r.b;
+     if(r.companion)return '<tr><td class="num">'+(i+1)+'</td>'+txtCell('—')
+      +'<td><b>'+escFn(r.companion+' (مرافق)')+'</b></td>'
+      +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td>'
+      +'<td>'+escFn('مرافق لـ: '+b.name)+'</td><td>—</td></tr>';
+     return '<tr><td class="num">'+(i+1)+'</td>'+txtCell(b.idNumber)+'<td><b>'+escFn(b.name)+'</b></td>'
+      +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td><td>'+escFn(b.notes||'—')+'</td>'
+      +'<td>'+escFn(benCompanionNames(b).join('، ')||'—')+'</td></tr>';}).join('')
+   +'</tbody></table><div class="p-total">فرع '+escFn(g.branch)+': '+benGroupCountLabel(g)+'</div>';
  }
  const keys=['num','name','phone','branch','allowances','signature'];
  const colgroup=forExcel?xlColGroup(keys)
@@ -2305,19 +2331,23 @@ function benTableHtml(kind,g,escFn,forExcel){
  return '<table class="sig-table">'+colgroup+'<thead><tr>'+th('#','num')+th('الاسم','name')
   +th('رقم التليفون','phone')+th('الفرع','branch')+th('البدلات','allowances')+th('التوقيع','signature')
   +'</tr></thead><tbody>'
-  +g.rows.map((b,i)=>'<tr class="sig-row" height="48" style="height:36pt"><td class="num">'+(i+1)+'</td><td><b>'+escFn(b.name)+'</b></td>'
-   +phoneCell(b.phone)
-   +'<td>'+escFn(b.branch)+'</td><td class="num">'+escFn(Number(b.allowances||0).toLocaleString('ar-EG'))+'</td><td class="sig"></td></tr>').join('')
-  +'<tr class="ben-subtotal"><td colspan="4">إجمالي فرع '+escFn(g.branch)+' ('+g.rows.length+' مستفيد)</td>'
+  +benExpandedRows(g).map((r,i)=>{const b=r.b;
+    return '<tr class="sig-row" height="48" style="height:36pt"><td class="num">'+(i+1)+'</td><td><b>'
+     +escFn(r.companion||b.name)+'</b></td>'
+     +phoneCell(b.phone)
+     +'<td>'+escFn(b.branch)+'</td><td class="num">'
+     +escFn(Number(b.allowances||0).toLocaleString('ar-EG'))
+     +'</td><td class="sig"></td></tr>';}).join('')
+  +'<tr class="ben-subtotal"><td colspan="4">إجمالي فرع '+escFn(g.branch)+' ('+benGroupCountLabel(g)+')</td>'
   +'<td class="num">'+escFn(subtotal.toLocaleString('ar-EG'))+'</td><td></td></tr>'
   +'</tbody></table>';
 }
 
 function buildBeneficiariesPrintHtml(kind){
  const groups=beneficiaryGroups();
- const grand=groups.reduce((a,g)=>a+g.rows.reduce((x,b)=>x+Number(b.allowances||0),0),0);
+ const grand=groups.reduce((a,g)=>a+benAllowancesTotal(g.rows),0);
  let html=groups.map(g=>'<section class="ben-branch">'+benHeadHtml(kind,g.camp)
-  +'<div class="ben-branch-title">فرع '+esc(g.branch)+' — '+g.rows.length+' مستفيد</div>'
+  +'<div class="ben-branch-title">فرع '+esc(g.branch)+' — '+benGroupCountLabel(g)+'</div>'
   +benTableHtml(kind,g,esc)+'</section>').join('');
  if(kind==='allowances')html+='<div class="p-total">الإجمالي العام: '+money(grand)+'</div>';
  return printWatermarkHtml()+html;
@@ -2329,7 +2359,7 @@ function printBeneficiaries(kind){
 }
 function buildBeneficiariesExcelHtml(kind){
  const groups=beneficiaryGroups();
- const grand=groups.reduce((a,g)=>a+g.rows.reduce((x,b)=>x+Number(b.allowances||0),0),0);
+ const grand=groups.reduce((a,g)=>a+benAllowancesTotal(g.rows),0);
  const colspan=kind==='housing'?7:6;
  const sections=groups.map(g=>{
   /* جدول التسكين فيه سطر إجمالي تحت الجدول، نشيله من نسخة الإكسيل ونحطه سطر مدمج */
@@ -2338,13 +2368,13 @@ function buildBeneficiariesExcelHtml(kind){
   if(kind==='housing'){
    table=table.replace(/<div class="p-total">[\s\S]*?<\/div>$/,'');
    foot='<tr><td class="xl-total" colspan="'+colspan+'">فرع '+xlEsc(g.branch)+': '
-    +g.rows.length+' مستفيد</td></tr>';
+    +benGroupCountLabel(g)+'</td></tr>';
   }
   /* الهيدر والعنوان والفرع سطور مدمجة جوّه نفس الجدول عشان العرض يفضل مظبوط */
   table=table.replace(/(<colgroup>[\s\S]*?<\/colgroup>)/,
    '$1'+xlHeadRows(benReportTitle(kind,g.camp),colspan)
    +'<tr><td class="xl-branch" colspan="'+colspan+'">فرع '+xlEsc(g.branch)
-   +' — '+g.rows.length+' مستفيد</td></tr>');
+   +' — '+benGroupCountLabel(g)+'</td></tr>');
   if(foot)table=table.replace(/<\/tbody><\/table>$/,foot+'</tbody></table>');
   return '<div class="branch-section">'+table+'</div>';
  }).join('');
