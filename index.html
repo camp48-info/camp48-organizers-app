@@ -534,7 +534,9 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 .companion-row{display:flex;gap:8px;margin-bottom:9px}.companion-row input{flex:1}
 .ben-success{text-align:center;padding:18px 6px}.ben-success .big{font-size:54px}
 @media print{#print-area .ben-branch{page-break-before:always;break-before:page}#print-area .ben-branch:first-of-type{page-break-before:auto;break-before:auto}
- #print-area .ben-branch-title{font-size:16px;font-weight:900;margin:2px 0 6px;color:#14532d}
+ #print-area .ben-branch-flow{page-break-before:auto;break-before:auto;margin-top:14px}
+ #print-area .ben-branch-flow:first-of-type{margin-top:0}
+ #print-area .ben-branch-title{font-size:16px;font-weight:900;margin:2px 0 6px;color:#14532d;page-break-after:avoid;break-after:avoid}
  #print-area tr.ben-subtotal td{background:#e8f3e8;font-weight:900}}
 /* ---------- زر تثبيت التطبيق (PWA) ---------- */
 .install-btn{
@@ -2217,7 +2219,7 @@ function beneficiariesSection(){
  const list=filteredBeneficiaries();
  const total=benAllowancesTotal(list);
  let html='<div class="card"><h3 style="margin-bottom:6px">🏕️ المستفيدين</h3>'
-  +'<p class="muted" style="margin-bottom:12px">كشف التسكين وتقرير بدلات الفروع، وكل فرع في صفحة لوحده.</p>'
+  +'<p class="muted" style="margin-bottom:12px">كشف التسكين كل الفروع تحت بعض، وتقرير بدلات الفروع كل فرع في صفحة لوحده.</p>'
   +'<div class="msg" id="ben-admin-msg"></div>'
   +'<div class="field"><label>الكامب</label><select onchange="S.benCamp=this.value;'+(S.admin?'renderAdmin()':'renderOrg()')+'">'
   +'<option value="">كل الكامبات</option>'
@@ -2301,6 +2303,24 @@ function benHeadHtml(kind,camp){
   +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
 }
+function benHousingHeadRow(escFn,forExcel){
+ const th=(label,key)=>forExcel?xlTh(label,key):'<th>'+label+'</th>';
+ return '<tr>'+th('#','num')+th('رقم ID','id')+th('الاسم','name')
+  +th('التليفون','phone')+th('الفرع','branch')+th('ملاحظات','notes')+th('أسماء المرافقين','companions')+'</tr>';
+}
+function benHousingRowsHtml(g,escFn,forExcel){
+ const txtCell=v=>forExcel?xlTextCell(v,'txt'):'<td class="txt">'+escFn(v)+'</td>';
+ const phoneCell=v=>forExcel?xlTextCell(normPhone(v),'phone')
+  :'<td class="phone">'+escFn(normPhone(v))+'</td>';
+ return benExpandedRows(g).map((r,i)=>{const b=r.b;
+   if(r.companion)return '<tr><td class="num">'+(i+1)+'</td>'+txtCell('—')
+    +'<td><b>'+escFn(r.companion+' (مرافق)')+'</b></td>'
+    +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td>'
+    +'<td>'+escFn('مرافق لـ: '+b.name)+'</td><td>—</td></tr>';
+   return '<tr><td class="num">'+(i+1)+'</td>'+txtCell(b.idNumber)+'<td><b>'+escFn(b.name)+'</b></td>'
+    +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td><td>'+escFn(b.notes||'—')+'</td>'
+    +'<td>'+escFn(benCompanionNames(b).join('، ')||'—')+'</td></tr>';}).join('');
+}
 function benTableHtml(kind,g,escFn,forExcel){
  const subtotal=benAllowancesTotal(g.rows);
  const txtCell=v=>forExcel?xlTextCell(v,'txt'):'<td class="txt">'+escFn(v)+'</td>';
@@ -2311,18 +2331,8 @@ function benTableHtml(kind,g,escFn,forExcel){
   const colgroup=forExcel?xlColGroup(keys)
    :'<colgroup><col style="width:5%"><col style="width:12%"><col style="width:24%"><col style="width:14%">'
     +'<col style="width:12%"><col style="width:16%"><col style="width:17%"></colgroup>';
-  const th=(label,key)=>forExcel?xlTh(label,key):'<th>'+label+'</th>';
-  return '<table>'+colgroup+'<thead><tr>'+th('#','num')+th('رقم ID','id')+th('الاسم','name')
-   +th('التليفون','phone')+th('الفرع','branch')+th('ملاحظات','notes')+th('أسماء المرافقين','companions')
-   +'</tr></thead><tbody>'
-   +benExpandedRows(g).map((r,i)=>{const b=r.b;
-     if(r.companion)return '<tr><td class="num">'+(i+1)+'</td>'+txtCell('—')
-      +'<td><b>'+escFn(r.companion+' (مرافق)')+'</b></td>'
-      +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td>'
-      +'<td>'+escFn('مرافق لـ: '+b.name)+'</td><td>—</td></tr>';
-     return '<tr><td class="num">'+(i+1)+'</td>'+txtCell(b.idNumber)+'<td><b>'+escFn(b.name)+'</b></td>'
-      +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td><td>'+escFn(b.notes||'—')+'</td>'
-      +'<td>'+escFn(benCompanionNames(b).join('، ')||'—')+'</td></tr>';}).join('')
+  return '<table>'+colgroup+'<thead>'+benHousingHeadRow(escFn,forExcel)+'</thead><tbody>'
+   +benHousingRowsHtml(g,escFn,forExcel)
    +'</tbody></table><div class="p-total">فرع '+escFn(g.branch)+': '+benGroupCountLabel(g)+'</div>';
  }
  const keys=['num','name','phone','branch','allowances','signature'];
@@ -2348,10 +2358,23 @@ function benTableHtml(kind,g,escFn,forExcel){
 function buildBeneficiariesPrintHtml(kind){
  const groups=beneficiaryGroups();
  const grand=groups.reduce((a,g)=>a+benAllowancesTotal(g.rows),0);
- let html=groups.map((g,gi)=>'<section class="ben-branch">'+benHeadHtml(kind,g.camp)
+ if(kind==='housing'){
+  /* كشف التسكين: كل الفروع تحت بعض في تدفق واحد، عنوان فرع بين كل مجموعة والتانية، من غير فصل صفحات */
+  let lastCamp=null;
+  const html=groups.map(g=>{
+   const head=String(g.camp)!==String(lastCamp)?benHeadHtml(kind,g.camp):'';
+   lastCamp=g.camp;
+   return head+'<div class="ben-branch-flow">'
+    +'<div class="ben-branch-title">فرع '+esc(g.branch)+' — '+benGroupCountLabel(g,kind)+'</div>'
+    +benTableHtml(kind,g,esc)+'</div>';
+  }).join('');
+  return printWatermarkHtml()+html;
+ }
+ /* بدلات الفروع: كل فرع في صفحة لوحده */
+ const html=groups.map((g,gi)=>'<section class="ben-branch">'+benHeadHtml(kind,g.camp)
   +'<div class="ben-branch-title">فرع '+esc(g.branch)+' — '+benGroupCountLabel(g,kind)+'</div>'
   +benTableHtml(kind,g,esc)
-  +(kind==='allowances'&&gi===groups.length-1
+  +(gi===groups.length-1
     ?'<div class="p-total">الإجمالي العام: '+money(grand)+'</div>':'')
   +'</section>').join('');
  return printWatermarkHtml()+html;
@@ -2365,21 +2388,32 @@ function buildBeneficiariesExcelHtml(kind){
  const groups=beneficiaryGroups();
  const grand=groups.reduce((a,g)=>a+benAllowancesTotal(g.rows),0);
  const colspan=kind==='housing'?7:6;
+ if(kind==='housing'){
+  /* كشف التسكين إكسيل: جدول واحد متواصل، سطر عنوان فرع بين كل مجموعة والتانية، من غير فصل صفحات */
+  let lastCamp=null;
+  const body='<table>'+xlColGroup(['num','id','name','phone','branch','notes','companions'])
+   +groups.map(g=>{
+     const head=String(g.camp)!==String(lastCamp)?xlHeadRows(benReportTitle(kind,g.camp),colspan):'';
+     lastCamp=g.camp;
+     return head
+      +'<tr><td class="xl-branch" colspan="'+colspan+'">فرع '+xlEsc(g.branch)
+      +' — '+benGroupCountLabel(g,kind)+'</td></tr>'
+      +benHousingHeadRow(xlEsc,true)
+      +benHousingRowsHtml(g,xlEsc,true)
+      +'<tr><td class="xl-total" colspan="'+colspan+'">فرع '+xlEsc(g.branch)+': '
+      +benGroupCountLabel(g)+'</td></tr>';
+    }).join('')
+   +'</table>';
+  return xlDoc(body);
+ }
+ /* بدلات الفروع إكسيل: كل فرع في قسم/صفحة لوحده */
  const sections=groups.map(g=>{
-  /* جدول التسكين فيه سطر إجمالي تحت الجدول، نشيله من نسخة الإكسيل ونحطه سطر مدمج */
   let table=benTableHtml(kind,g,xlEsc,true);
-  let foot='';
-  if(kind==='housing'){
-   table=table.replace(/<div class="p-total">[\s\S]*?<\/div>$/,'');
-   foot='<tr><td class="xl-total" colspan="'+colspan+'">فرع '+xlEsc(g.branch)+': '
-    +benGroupCountLabel(g)+'</td></tr>';
-  }
   /* الهيدر والعنوان والفرع سطور مدمجة جوّه نفس الجدول عشان العرض يفضل مظبوط */
   table=table.replace(/(<colgroup>[\s\S]*?<\/colgroup>)/,
    '$1'+xlHeadRows(benReportTitle(kind,g.camp),colspan)
    +'<tr><td class="xl-branch" colspan="'+colspan+'">فرع '+xlEsc(g.branch)
    +' — '+benGroupCountLabel(g,kind)+'</td></tr>');
-  if(foot)table=table.replace(/<\/tbody><\/table>$/,foot+'</tbody></table>');
   return '<div class="branch-section">'+table+'</div>';
  }).join('');
  const total=kind==='allowances'
