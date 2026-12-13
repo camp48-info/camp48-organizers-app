@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title>كامب 48 | منظّمين رسالة</title>
+<title>كامب 48 محافظات | منظّمين رسالة</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" id="theme-color" content="#ffffff">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="كامب 48">
+<meta name="apple-mobile-web-app-title" content="كامب 48 محافظات">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -572,7 +572,7 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 <header class="app-header">
   <div class="resala-logo" aria-label="RESALA"><span class="l-r">R</span><span class="l-e">E</span><span class="l-s">S</span><span class="l-a1">A</span><span class="l-l">L</span><span class="l-a2">A</span></div>
   <div class="slogan">شكراً رسالة ... غيرتي حياتي !!</div>
-  <h1>كامب <span class="num">48</span></h1>
+  <h1>كامب <span class="num">48</span> محافظات</h1>
   <p class="sub">بوابة منظّمين الكامب</p>
   <div class="organizer-band"><span class="label">Organizer</span></div>
 </header>
@@ -1590,7 +1590,7 @@ async function mockApi(action,p){
  if(action==='changePassword'){
   const cur=String(p.current_password||''),nw=String(p.new_password||'');
   if(nw!==String(p.confirm_password||''))fail('الباسورد الجديد وتأكيده مش زي بعض.');
-  if(nw.length<8)fail('الباسورد الجديد لازم يكون 8 حروف أو أرقام على الأقل.');
+  if(nw.length<4)fail('الباسورد الجديد لازم يكون 4 حروف أو أرقام على الأقل.');
   if(['123456','000000','111111','123123','password','camp48'].includes(nw.toLowerCase()))fail('الباسورد ده سهل أوي، اختار واحد أصعب.');
   if(nw===cur)fail('الباسورد الجديد ما ينفعش يكون نفس الباسورد الحالي.');
   if(sess.admin){
@@ -1782,7 +1782,7 @@ async function mockApi(action,p){
    if(code.toLowerCase()==='admin')fail('الكود ده محجوز للأدمن.');
    if(db.orgs.some(o=>o.code===code))fail('الكود ده مستخدم لمنظّم تاني، اختار كود مختلف.');
    const temp=String(p.temp_password||'').trim()||genTempPw();
-   if(temp.length<8)fail('الباسورد المؤقت لازم يكون 8 على الأقل.');
+   if(temp.length<4)fail('الباسورد المؤقت لازم يكون 4 على الأقل.');
    db.orgs.push({id:db.nextId++,code,name:String(p.name).trim(),committee:p.committee,committee_role:p.committee_role,
     nat_id:String(p.nat_id).trim(),phone:normPhone(p.phone),email:String(p.email||'').trim(),front_file:'',back_file:'',idStatus:'none',idNote:'',
     password:temp,mustChange:true,active:1});
@@ -1816,7 +1816,7 @@ async function mockApi(action,p){
    const o=db.orgs.find(x=>x.code===p.code||x.id===Number(p.id));
    if(!o)fail('المنظّم ده مش موجود.');
    const temp=String(p.temp_password||'').trim()||genTempPw();
-   if(temp.length<8)fail('الباسورد المؤقت لازم يكون 8 على الأقل.');
+   if(temp.length<4)fail('الباسورد المؤقت لازم يكون 4 على الأقل.');
    o.password=temp;o.mustChange=true;
    Object.keys(db.sessions).forEach(t=>{if(db.sessions[t].code===o.code)delete db.sessions[t];});
    mockSave(db);return{ok:true,org:{code:o.code},temp_password:temp};
@@ -1833,7 +1833,7 @@ async function mockApi(action,p){
      if(code.toLowerCase()==='admin')throw new Error('الكود ده محجوز للأدمن.');
      if(db.orgs.some(o=>o.code===code))throw new Error('الكود مستخدم قبل كده.');
      const temp=String(r.temp_password||'').trim()||genTempPw();
-     if(temp.length<8)throw new Error('الباسورد المؤقت قصير.');
+     if(temp.length<4)throw new Error('الباسورد المؤقت قصير.');
      db.orgs.push({id:db.nextId++,code,name:String(r.name).trim(),committee:r.committee,
       committee_role:r.committee_role,nat_id:String(r.nat_id).trim(),phone:normPhone(r.phone),email:String(r.email||'').trim(),
       front_file:'',back_file:'',idStatus:'none',idNote:'',password:temp,mustChange:true,active:1});
@@ -1925,7 +1925,7 @@ async function boot(){
 function renderLogin(err){
  document.body.classList.add('login-mode');
  const ben=S.loginMode==='beneficiary';
- app.innerHTML=(CONFIG.apiUrl?'':'<div class="msg show msg-error" style="margin-bottom:12px">وضع تجريبي محلي — البيانات على الجهاز ده بس. أدمن: admin / Camp48@2026 · منظّم: ORG001 / temp1234 · مستفيد: benef2026</div>')+'<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48"></div>'
+ app.innerHTML=(CONFIG.apiUrl?'':'<div class="msg show msg-error" style="margin-bottom:12px">وضع تجريبي محلي — البيانات على الجهاز ده بس. أدمن: admin / Camp48@2026 · منظّم: ORG001 / temp1234 · مستفيد: benef2026</div>')+'<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48 محافظات"></div>'
  +'<div class="card login-card"><div class="a3meda-logo login-logo" role="img" aria-label="إدارة أعمدة رسالة"></div>'
  +'<h2 style="text-align:center;margin-bottom:6px">أهلاً بيك يا بطل</h2><p class="muted" style="text-align:center;margin-bottom:16px">'
  +(ben?'ادخل بباسورد المستفيدين اللي معاك':'ادخل بالكود والباسورد بتوعك')+'</p>'
@@ -1987,14 +1987,14 @@ function togglePw(id,btn){const i=document.getElementById(id);const show=i.type=
 function genTempPw(){const A='23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';let s='';const b=new Uint8Array(8);crypto.getRandomValues(b);for(let i=0;i<8;i++)s+=A[b[i]%A.length];return s;}
 function renderChangePassword(forced){
  document.body.classList.add('login-mode');
- app.innerHTML='<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48"></div>'
+ app.innerHTML='<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48 محافظات"></div>'
  +'<div class="card login-card"><div class="a3meda-logo login-logo" role="img" aria-label="إدارة أعمدة رسالة"></div>'
  +'<h2 style="text-align:center;margin-bottom:6px">غيّر الباسورد المؤقت</h2>'
- +'<p class="muted" style="text-align:center;margin-bottom:16px">أهلاً ' +esc(S.user&&S.user.name||'بيك')+'، قبل ما تكمل لازم تعمل باسورد جديد خاص بيك. الباسورد 8 حروف أو أرقام على الأقل، ومختلف عن المؤقت.</p>'
+ +'<p class="muted" style="text-align:center;margin-bottom:16px">أهلاً ' +esc(S.user&&S.user.name||'بيك')+'، قبل ما تكمل لازم تعمل باسورد جديد خاص بيك. الباسورد 4 حروف أو أرقام على الأقل، ومختلف عن المؤقت.</p>'
  +'<div class="msg" id="cp-msg"></div>'
  +'<form onsubmit="return doChangePassword(event,true)">'
  +pwField('cp-current','الباسورد المؤقت الحالي','current-password','الباسورد المؤقت')
- +pwField('cp-new','الباسورد الجديد','new-password','6 على الأقل')
+ +pwField('cp-new','الباسورد الجديد','new-password','4 على الأقل')
  +pwField('cp-confirm','تأكيد الباسورد الجديد','new-password','اكتبه تاني')
  +'<button class="btn" id="cp-btn">حفظ الباسورد الجديد</button></form>'
  +'<button class="btn btn-ghost btn-sm" style="margin-top:10px" onclick="logout()">خروج</button></div>';
@@ -2003,7 +2003,7 @@ async function doChangePassword(e,forced){e.preventDefault();
  const cur=val(forced?'cp-current':'my-current'),nw=val(forced?'cp-new':'my-new'),cf=val(forced?'cp-confirm':'my-confirm');
  const mid=forced?'cp-msg':'my-pw-msg';
  if(nw!==cf){msg(mid,'الباسورد الجديد وتأكيده مش زي بعض');return false;}
- if(nw.length<8){msg(mid,'الباسورد الجديد لازم يكون 8 حروف أو أرقام على الأقل');return false;}
+ if(nw.length<4){msg(mid,'الباسورد الجديد لازم يكون 4 حروف أو أرقام على الأقل');return false;}
  const btn=document.getElementById(forced?'cp-btn':'my-pw-btn');setBusy(btn,'جاري الحفظ...');toastLoading('جاري الحفظ...');
  try{const j=await post('/api/change-password',{current_password:cur,new_password:nw,confirm_password:cf});
   if(forced){if(j&&j.camps!==undefined||j&&j.admin){applyMe(j);S.user.must_change_password=false;document.body.classList.remove('login-mode');toastOk('تم تغيير الباسورد ✓');if(S.admin){renderLoading();await loadAdmin();}else renderOrg();saveCache();}else await boot();}
@@ -2241,7 +2241,7 @@ function renderOrg(){
  html+='<div class="card"><h3 style="margin-bottom:6px">تغيير الباسورد</h3><p class="muted" style="margin-bottom:14px">غيّر باسوردك في أي وقت. لو نسيته كلّم الأدمن يعملك باسورد مؤقت جديد.</p>'
  +'<div class="msg" id="my-pw-msg"></div><form onsubmit="return doChangePassword(event,false)">'
  +pwField('my-current','الباسورد الحالي','current-password','الباسورد الحالي')
- +pwField('my-new','الباسورد الجديد','new-password','6 على الأقل')
+ +pwField('my-new','الباسورد الجديد','new-password','4 على الأقل')
  +pwField('my-confirm','تأكيد الباسورد الجديد','new-password','اكتبه تاني')
  +'<button class="btn" id="my-pw-btn">حفظ الباسورد الجديد</button></form></div>';
  app.innerHTML=html;
@@ -3105,7 +3105,7 @@ function tabOrgs(){
  +'<div class="field"><label>رقم التليفون</label><input id="o-phone" required inputmode="tel" value="'+esc(e?normPhone(e.phone):'')+'"></div>'
  +'<div class="field"><label>الإيميل الإلكتروني (اختياري — لاستعادة الباسورد)</label><input id="o-email" type="email" autocomplete="email" placeholder="name@example.com" value="'+esc(e?e.email||'':'')+'"></div>'
  +(e?'':'<div class="field"><label>الكود (اختياري — سيبه فاضي ويتولد تلقائياً)</label><input id="o-code"></div>'
- +'<div class="field"><label>الباسورد المؤقت (انت اللي بتكتبه — المنظّم هيغيّره أول دخول)</label><div class="pw-field"><input id="o-temp" type="password" required minlength="8" autocomplete="new-password" placeholder="8 حروف أو أرقام على الأقل"><button type="button" class="pw-toggle" onclick="togglePw(\'o-temp\',this)">إظهار</button></div>'
+ +'<div class="field"><label>الباسورد المؤقت (انت اللي بتكتبه — المنظّم هيغيّره أول دخول)</label><div class="pw-field"><input id="o-temp" type="password" required minlength="4" autocomplete="new-password" placeholder="4 حروف أو أرقام على الأقل"><button type="button" class="pw-toggle" onclick="togglePw(\'o-temp\',this)">إظهار</button></div>'
  +'<p class="muted" style="margin-top:6px">اكتبه بنفسك وابعته للمنظّم مع الكود، وبيظهر لك مرة واحدة بعد الإضافة عشان توزّعه، وأول ما يدخل هيتطلب منه يغيّره لباسورد خاص بيه.</p></div>')
  +'<div class="btn-row"><button class="btn" id="org-save-btn" style="flex:1">'+(e?'حفظ التعديل':'إضافة المنظّم')+'</button>'
  +(e?'<button type="button" class="btn btn-ghost" style="width:auto" onclick="S.editing=null;renderAdmin()">إلغاء</button>':'')
@@ -3144,7 +3144,7 @@ async function saveOrg(e){e.preventDefault();
  if(b.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email))return fail('الإيميل الإلكتروني مش مظبوط.');
  let temp='';
  if(!editing){temp=(document.getElementById('o-temp')?val('o-temp'):'').trim();
-  if(temp.length<8)return fail('اكتب باسورد مؤقت 8 حروف أو أرقام على الأقل.');}
+  if(temp.length<4)return fail('اكتب باسورد مؤقت 4 حروف أو أرقام على الأقل.');}
  setBusy(btn,'جاري الحفظ...');toastLoading('جاري الحفظ...');
  try{
   if(editing){
@@ -3186,8 +3186,8 @@ function resetOrgPw(id){
   +'<p class="muted">اكتب باسورد مؤقت جديد انت اللي بتختاره، والمنظّم هيغيّره أول دخول. جلساته الحالية هتتقفل.</p>'
   +'<div class="msg" id="reset-pw-msg"></div>'
   +'<form onsubmit="return submitResetPw(event)">'
-  +'<div class="field"><label>الباسورد الجديد المؤقت</label><div class="pw-field"><input id="reset-pw-new" type="password" required minlength="8" autocomplete="new-password" placeholder="8 حروف أو أرقام على الأقل"><button type="button" class="pw-toggle" onclick="togglePw(\'reset-pw-new\',this)">إظهار</button></div></div>'
-  +'<div class="field"><label>تأكيد الباسورد</label><div class="pw-field"><input id="reset-pw-confirm" type="password" required minlength="8" autocomplete="new-password" placeholder="اكتبه تاني للتأكيد"><button type="button" class="pw-toggle" onclick="togglePw(\'reset-pw-confirm\',this)">إظهار</button></div></div>'
+  +'<div class="field"><label>الباسورد الجديد المؤقت</label><div class="pw-field"><input id="reset-pw-new" type="password" required minlength="4" autocomplete="new-password" placeholder="4 حروف أو أرقام على الأقل"><button type="button" class="pw-toggle" onclick="togglePw(\'reset-pw-new\',this)">إظهار</button></div></div>'
+  +'<div class="field"><label>تأكيد الباسورد</label><div class="pw-field"><input id="reset-pw-confirm" type="password" required minlength="4" autocomplete="new-password" placeholder="اكتبه تاني للتأكيد"><button type="button" class="pw-toggle" onclick="togglePw(\'reset-pw-confirm\',this)">إظهار</button></div></div>'
   +'<div class="btn-row"><button type="button" class="btn btn-ghost" style="flex:1" onclick="closeResetPw()">إلغاء</button>'
   +'<button type="submit" class="btn" style="flex:2" id="reset-pw-save">حفظ</button></div>'
   +'</form></div></div>';
@@ -3198,7 +3198,7 @@ async function submitResetPw(e){
  e.preventDefault();
  const o=S.orgs.find(x=>x.id===resetPwOrgId);if(!o){closeResetPw();return false;}
  const pw=val('reset-pw-new').trim(),cf=val('reset-pw-confirm').trim();
- if(pw.length<8){msg('reset-pw-msg','اكتب باسورد مؤقت 8 حروف أو أرقام على الأقل.');return false;}
+ if(pw.length<4){msg('reset-pw-msg','اكتب باسورد مؤقت 4 حروف أو أرقام على الأقل.');return false;}
  if(pw!==cf){msg('reset-pw-msg','الباسورد وتأكيده مش زي بعض، راجعهم تاني.');return false;}
  const btn=document.getElementById('reset-pw-save');setBusy(btn,'جاري الحفظ...');toastLoading('جاري الحفظ...');
  try{
@@ -3473,7 +3473,7 @@ function showInstallHelp(){
   document.getElementById('install-modal').innerHTML='<div class="col-picker-overlay" onclick="if(event.target===this)closeInstallHelp()">'
    +'<div class="col-picker-card" role="dialog" aria-modal="true" aria-label="تثبيت التطبيق">'
    +'<h3>📱 ثبّت التطبيق</h3>'
-   +'<p style="margin:0;line-height:1.8">ثبّت «كامب 48» على موبايلك عشان يفتح زي التطبيقات على طول من الشاشة الرئيسية:</p>'
+   +'<p style="margin:0;line-height:1.8">ثبّت «كامب 48 محافظات» على موبايلك عشان يفتح زي التطبيقات على طول من الشاشة الرئيسية:</p>'
    +'<ul class="install-steps">'+(isIOS?ios+android:android+ios)+'</ul>'
    +'<div class="btn-row"><button type="button" class="btn" style="flex:1" onclick="closeInstallHelp()">تمام</button></div>'
    +'</div></div>';
