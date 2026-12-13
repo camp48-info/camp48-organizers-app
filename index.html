@@ -1074,7 +1074,7 @@ function xlsxSheetName(name,used){
  if(!used.has(s)){used.add(s);return s;}
  for(let i=2;;i++){const t=(s.slice(0,31-String(i).length-1)+' '+i);if(!used.has(t)){used.add(t);return t;}}
 }
-function xlsxSheetXml(sheet){
+function xlsxSheetXml(sheet,hasDrawing){
  const cols=sheet.cols||[];
  const ncols=Math.max(cols.length,1);
  const rows=[];
@@ -1128,6 +1128,7 @@ function xlsxSheetXml(sheet){
   +'<printOptions horizontalCentered="1"/>'
   +'<pageMargins left="0.35" right="0.35" top="0.45" bottom="0.45" header="0.2" footer="0.2"/>'
   +'<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
+  +(hasDrawing?'<drawing r:id="rId1"/>':'')
   +'</worksheet>';
 }
 const XLSX_CRC_TABLE=(()=>{const t=[];for(let n=0;n<256;n++){let c=n;
@@ -1157,19 +1158,47 @@ function xlsxZip(files){
  return new Blob(chunks.concat(central,[end]),
   {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
+
+function xlsxLogoBytes(){
+ try{
+  const u=reportLogoUrl();const m=/^data:image\/png;base64,(.+)$/.exec(u||'');
+  if(!m)return null;
+  const bin=atob(m[1]);const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return bytes;
+ }catch(e){return null;}
+}
+function xlsxDrawingXml(){
+ return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+  +'<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
+  +'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+  +'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+  +'<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff>'
+  +'<xdr:row>0</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
+  +'<xdr:ext cx="1333500" cy="1000125"/>'
+  +'<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="logo.png"/><xdr:cNvPicPr/></xdr:nvPicPr>'
+  +'<xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>'
+  +'<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="1333500" cy="1000125"/></a:xfrm>'
+  +'<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>'
+  +'<xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>';
+}
 function buildXlsxBlob(sheets){
  const used=new Set();
  const list=(sheets&&sheets.length?sheets:[{name:'ورقة',cols:[20],rows:[]}])
   .map(s=>Object.assign({},s,{name:xlsxSheetName(s.name,used)}));
+ const logoBytes=xlsxLogoBytes();
  const files=[
   {name:'[Content_Types].xml',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
    +'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
    +'<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
    +'<Default Extension="xml" ContentType="application/xml"/>'
+   +(logoBytes?'<Default Extension="png" ContentType="image/png"/>':'')
    +'<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
    +'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
    +list.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" '
      +'ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')
+   +(logoBytes?list.map((s,i)=>s.title?'<Override PartName="/xl/drawings/drawing'+(i+1)+'.xml" '
+     +'ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>':'').join(''):'')
    +'</Types>'},
   {name:'_rels/.rels',data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
    +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -1191,7 +1220,24 @@ function buildXlsxBlob(sheets){
    +'</Relationships>'},
   {name:'xl/styles.xml',data:xlsxStylesXml()}
  ];
- list.forEach((s,i)=>files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:xlsxSheetXml(s)}));
+ list.forEach((s,i)=>{
+  const hasDrawing=!!(logoBytes&&s.title);
+  files.push({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:xlsxSheetXml(s,hasDrawing)});
+  if(hasDrawing){
+   files.push({name:'xl/worksheets/_rels/sheet'+(i+1)+'.xml.rels',
+    data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+     +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+     +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" '
+     +'Target="../drawings/drawing'+(i+1)+'.xml"/></Relationships>'});
+   files.push({name:'xl/drawings/drawing'+(i+1)+'.xml',data:xlsxDrawingXml()});
+   files.push({name:'xl/drawings/_rels/drawing'+(i+1)+'.xml.rels',
+    data:'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+     +'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+     +'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" '
+     +'Target="../media/image1.png"/></Relationships>'});
+  }
+ });
+ if(logoBytes)files.push({name:'xl/media/image1.png',data:logoBytes});
  return xlsxZip(files);
 }
 function downloadXlsx(filename,sheets){
@@ -1205,7 +1251,7 @@ function xHeaderRow(labels){return{h:26,cells:labels.map(l=>xCell(l,'header'))};
 function downloadCsv(){
  const camp=(S.allCamps||[]).find(c=>String(c.id)===String(S.entryCamp));
  const cols=getReportColumns();
- const title='كامب 48 — بدلات المنظمين'+(camp?' · كامب '+camp.number:'');
+ const title='كامب 48 محافظات — بدلات المنظمين'+(camp?' · كامب '+camp.number:'');
  const entries=sortedEntries();
  const hasSig=cols.some(c=>c.key==='signature');
  const cell=(c,r,i)=>{
@@ -1271,7 +1317,7 @@ async function fetchIdCardPhotos(rows,onProgress){
 }
 function idCardsTitle(){
  const camp=(S.allCamps||[]).find(c=>String(c.id)===String(S.entryCamp));
- return 'كامب 48 — كشف بطايق المنظمين'+(camp?' · كامب '+camp.number:(S.entryCamp?' · كامب '+S.entryCamp:' · كل الكامبات'));
+ return 'كامب 48 محافظات — كشف بطايق المنظمين'+(camp?' · كامب '+camp.number:(S.entryCamp?' · كامب '+S.entryCamp:' · كل الكامبات'));
 }
 function idCardImgHtml(src,label){
  return '<div class="id-card-img"><div>'+label+'</div>'
@@ -2464,7 +2510,7 @@ function beneficiaryGroups(){
  return groups;
 }
 function benReportTitle(kind,camp){
- return 'كامب 48 — '+(kind==='housing'?'كشف التسكين':'تقرير بدلات الفروع')+(camp?' · كامب '+camp:'');
+ return 'كامب 48 محافظات — '+(kind==='housing'?'كشف التسكين':'تقرير بدلات الفروع')+(camp?' · كامب '+camp:'');
 }
 /* كشف التسكين: كل المستفيدين في جدول واحد، مرتبين بالفرع الأبعد أولاً ثم الاسم */
 function benHousingAllRows(groups){
@@ -2505,7 +2551,7 @@ function benHeadHtml(kind,camp){
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
 }
 function benHousingHeadRow(escFn){
- return '<tr>'+['#','رقم ID','الاسم','التليفون','الفرع','ملاحظات','أسماء المرافقين']
+ return '<tr>'+['#','رقم ID','الاسم','التليفون','الفرع','ملاحظات']
   .map(l=>'<th>'+l+'</th>').join('')+'</tr>';
 }
 function benHousingRowsHtml(g,escFn){
@@ -2515,17 +2561,16 @@ function benHousingRowsHtml(g,escFn){
    if(r.companion)return '<tr><td class="num">'+(i+1)+'</td>'+txtCell('—')
     +'<td><b>'+escFn(r.companion+' (مرافق)')+'</b></td>'
     +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td>'
-    +'<td>'+escFn('مرافق لـ: '+b.name)+'</td><td>—</td></tr>';
+    +'<td>'+escFn('مرافق لـ: '+b.name)+'</td></tr>';
    return '<tr><td class="num">'+(i+1)+'</td>'+txtCell(b.idNumber)+'<td><b>'+escFn(b.name)+'</b></td>'
-    +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td><td>'+escFn(b.notes||'—')+'</td>'
-    +'<td>'+escFn(benCompanionNames(b).join('، ')||'—')+'</td></tr>';}).join('');
+    +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td><td>'+escFn(b.notes||'—')+'</td></tr>';}).join('');
 }
 function benTableHtml(kind,g,escFn){
  const subtotal=benAllowancesTotal(g.rows);
  const phoneCell=v=>'<td class="phone">'+escFn(normPhone(v))+'</td>';
  if(kind==='housing'){
-  const colgroup='<colgroup><col style="width:5%"><col style="width:12%"><col style="width:24%"><col style="width:14%">'
-    +'<col style="width:12%"><col style="width:16%"><col style="width:17%"></colgroup>';
+  const colgroup='<colgroup><col style="width:5%"><col style="width:12%"><col style="width:29%"><col style="width:16%">'
+    +'<col style="width:14%"><col style="width:24%"></colgroup>';
   return '<table>'+colgroup+'<thead>'+benHousingHeadRow(escFn)+'</thead><tbody>'
    +benHousingRowsHtml(g,escFn)
    +'</tbody></table>';
@@ -2575,17 +2620,17 @@ function buildBeneficiariesExcelSheets(kind){
  const grand=groups.reduce((a,g)=>a+benAllowancesTotal(g.rows),0);
  if(kind==='housing'){
   /* كشف التسكين إكسيل: ورقة واحدة وجدول واحد، والفرع في عموده قدام كل واحد */
-  const rows=[xHeaderRow(['#','رقم ID','الاسم','التليفون','الفرع','ملاحظات','أسماء المرافقين'])];
+  const rows=[xHeaderRow(['#','رقم ID','الاسم','التليفون','الفرع','ملاحظات'])];
   benExpandedRows({rows:benHousingAllRows(groups)}).forEach((r,i)=>{const b=r.b;
    if(r.companion)rows.push({h:22,cells:[xNum(i+1,'center'),xCell('—','textCenter'),
     xCell(r.companion+' (مرافق)','bold'),xCell(normPhone(b.phone),'textCenter'),
-    xCell(b.branch),xCell('مرافق لـ: '+b.name),xCell('—','center')]});
+    xCell(b.branch),xCell('مرافق لـ: '+b.name)]});
    else rows.push({h:22,cells:[xNum(i+1,'center'),xCell(b.idNumber,'textCenter'),
     xCell(b.name,'bold'),xCell(normPhone(b.phone),'textCenter'),xCell(b.branch),
-    xCell(b.notes||'—'),xCell(benCompanionNames(b).join('، ')||'—')]});
+    xCell(b.notes||'—')]});
   });
   return[{name:'كشف التسكين',title:benReportTitle(kind,benHousingCamp(groups)),
-   cols:['num','id','name','phone','branch','notes','companions'].map(k=>XLSX_COL_W[k]),
+   cols:[6,16,38,18,18,36],
    rows,freeze:1}];
  }
  /* بدلات الفروع إكسيل: كل فرع في ورقة لوحده */
@@ -2701,7 +2746,7 @@ function downloadAuditExcel(){
   xCell(m.code,'textCenter'),xCell(m.action),xCell(m.details)]}));
  rows.push({h:28,cells:[xCell('الحركات: '+list.length,'total',5)]});
  downloadXlsx('camp48-audit-report.xlsx',
-  [{name:'تقرير الحركات',title:'كامب 48 — تقرير الحركات',
+  [{name:'تقرير الحركات',title:'كامب 48 محافظات — تقرير الحركات',
     cols:['time','name','code','action','details'].map(k=>XLSX_COL_W[k]),rows,freeze:1}]);
  toastOk('تم تنزيل تقرير الحركات إكسيل ✓');
 }
@@ -2958,7 +3003,7 @@ function printAtt(cols){
  cols=(cols&&cols.length)?cols:getReportColumns();
  const camp=S.allCamps.find(c=>String(c.id)===String(S.entryCamp));
  document.getElementById('print-area').innerHTML=printWatermarkHtml()+'<div class="p-head">'+reportLogoImgHtml()
- +'<div class="p-title"><h2>كامب 48 — بدلات المنظمين'+(camp?' · كامب '+esc(camp.number):'')+'</h2>'
+ +'<div class="p-title"><h2>كامب 48 محافظات — بدلات المنظمين'+(camp?' · كامب '+esc(camp.number):'')+'</h2>'
  +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
  +'<table class="sig-table"><colgroup>'+cols.map(c=>'<col style="width:'
@@ -3016,7 +3061,7 @@ function downloadImportTemps(){
  rows.forEach(c=>sheetRows.push({h:22,cells:[xCell(c.name,'bold'),xCell(c.code,'textCenter'),
   xCell(c.temp_password,'textCenter'),xCell(c.committee),xCell(c.committee_role,'center')]}));
  downloadXlsx('camp48-codes-temp-passwords.xlsx',
-  [{name:'الأكواد والباسوردات',title:'كامب 48 — الأكواد والباسوردات المؤقتة',
+  [{name:'الأكواد والباسوردات',title:'كامب 48 محافظات — الأكواد والباسوردات المؤقتة',
     cols:[XLSX_COL_W.name,XLSX_COL_W.code,XLSX_COL_W.temp,XLSX_COL_W.committee,XLSX_COL_W.role],
     rows:sheetRows,freeze:1}]);
 }
