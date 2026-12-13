@@ -2285,8 +2285,10 @@ function benExpandedRows(g){
  });
  return out;
 }
-function benGroupCountLabel(g){
+function benGroupCountLabel(g,kind){
  const companions=(g.rows||[]).reduce((a,b)=>a+benCompanionNames(b).length,0);
+ /* بدلات الفروع: الكل مستفيدين من غير ذكر مرافقين */
+ if(kind==='allowances')return (g.rows.length+companions)+' مستفيد';
  return g.rows.length+' مستفيد'+(companions?' + '+companions+' مرافق':'');
 }
 /* المرافق بياخد نفس بدل المستفيد وبيتحسب في الإجمالي */
@@ -2338,7 +2340,7 @@ function benTableHtml(kind,g,escFn,forExcel){
      +'<td>'+escFn(b.branch)+'</td><td class="num">'
      +escFn(Number(b.allowances||0).toLocaleString('ar-EG'))
      +'</td><td class="sig"></td></tr>';}).join('')
-  +'<tr class="ben-subtotal"><td colspan="4">إجمالي فرع '+escFn(g.branch)+' ('+benGroupCountLabel(g)+')</td>'
+  +'<tr class="ben-subtotal"><td colspan="4">إجمالي فرع '+escFn(g.branch)+' ('+benGroupCountLabel(g,'allowances')+')</td>'
   +'<td class="num">'+escFn(subtotal.toLocaleString('ar-EG'))+'</td><td></td></tr>'
   +'</tbody></table>';
 }
@@ -2347,7 +2349,7 @@ function buildBeneficiariesPrintHtml(kind){
  const groups=beneficiaryGroups();
  const grand=groups.reduce((a,g)=>a+benAllowancesTotal(g.rows),0);
  let html=groups.map((g,gi)=>'<section class="ben-branch">'+benHeadHtml(kind,g.camp)
-  +'<div class="ben-branch-title">فرع '+esc(g.branch)+' — '+benGroupCountLabel(g)+'</div>'
+  +'<div class="ben-branch-title">فرع '+esc(g.branch)+' — '+benGroupCountLabel(g,kind)+'</div>'
   +benTableHtml(kind,g,esc)
   +(kind==='allowances'&&gi===groups.length-1
     ?'<div class="p-total">الإجمالي العام: '+money(grand)+'</div>':'')
@@ -2376,7 +2378,7 @@ function buildBeneficiariesExcelHtml(kind){
   table=table.replace(/(<colgroup>[\s\S]*?<\/colgroup>)/,
    '$1'+xlHeadRows(benReportTitle(kind,g.camp),colspan)
    +'<tr><td class="xl-branch" colspan="'+colspan+'">فرع '+xlEsc(g.branch)
-   +' — '+benGroupCountLabel(g)+'</td></tr>');
+   +' — '+benGroupCountLabel(g,kind)+'</td></tr>');
   if(foot)table=table.replace(/<\/tbody><\/table>$/,foot+'</tbody></table>');
   return '<div class="branch-section">'+table+'</div>';
  }).join('');
