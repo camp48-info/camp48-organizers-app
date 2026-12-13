@@ -2323,7 +2323,7 @@ async function loadInventory(){
  if(S.admin)renderAdmin();else if(S.orgView==='inventory')renderOrg();
 }
 function invReadDraft(){
- const rows=document.querySelectorAll('.inv-row');
+ const rows=[...document.querySelectorAll('.inv-item')].map(el=>el.closest('.inv-row'));
  if(rows.length)S.invItems=[...rows].map(r=>({item:r.querySelector('.inv-item').value,
   count:r.querySelector('.inv-count').value}));
  return S.invItems||[];
