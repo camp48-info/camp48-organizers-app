@@ -2111,7 +2111,7 @@ function orgTabs(active){
  let extra='';
  if(isInfoCommittee())extra+='<button class="'+(active==='camps'?'active':'')+'" onclick="S.orgView=\'camps\';renderOrg()">🏕️ الكامبات</button>';
  if(canSeeAllowancesReport())extra+='<button class="'+(active==='report'?'active':'')+'" onclick="S.orgView=\'report\';renderOrg()">💰 تقرير البدلات</button>';
- if(canSeeBeneficiaries())extra+='<button class="'+(active==='beneficiaries'?'active':'')+'" onclick="S.orgView=\'beneficiaries\';renderOrg()">🏕️ المستفيدين</button>';
+ if(canSeeBeneficiaries())extra+='<button class="'+(active==='beneficiaries'?'active':'')+'" onclick="S.orgView=\'beneficiaries\';renderOrg()">🎒 المستفيدين</button>';
  if(canViewInventory())extra+='<button class="'+(active==='inventory'?'active':'')+'" onclick="S.orgView=\'inventory\';renderOrg()">📦 جرد اللجنة</button>';
  if(isLeader())extra+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
  if(isInfoLeader())extra+='<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button>';
@@ -2185,7 +2185,7 @@ function renderOrg(){
   return;
  }
  if(canSeeBeneficiaries()&&S.orgView==='beneficiaries'){
-  app.innerHTML=topbar('🏕️ المستفيدين')+orgTabs('beneficiaries')+beneficiariesSection();
+  app.innerHTML=topbar('🎒 المستفيدين')+orgTabs('beneficiaries')+beneficiariesSection();
   return;
  }
  if(canSeeAllowancesReport()&&S.orgView==='report'){
@@ -2776,7 +2776,7 @@ function beneficiariesSection(){
  if(S.benLoading&&!S.beneficiaries)
   return '<div class="card"><div class="loading-box"><span class="spinner"></span>جاري تحميل المستفيدين...</div></div>';
  if(S.benError&&!S.beneficiaries)
-  return '<div class="card"><h3 style="margin-bottom:6px">🏕️ المستفيدين</h3>'
+  return '<div class="card"><h3 style="margin-bottom:6px">🎒 المستفيدين</h3>'
    +'<div class="msg show msg-error">'+esc(S.benError)+'</div>'
    +'<button class="btn" onclick="S.benError=\'\';loadBeneficiaries()">حاول تاني</button></div>';
  if(!S.beneficiaries){setTimeout(loadBeneficiaries,0);
@@ -2784,7 +2784,7 @@ function beneficiariesSection(){
  const list=filteredBeneficiaries();
  const total=benAllowancesTotal(list);
  const prOnly=isPRHousingOnly();
- let html=(prOnly?'':benDeletePermSection())+'<div class="card"><h3 style="margin-bottom:6px">🏕️ المستفيدين</h3>'
+ let html=(prOnly?'':benDeletePermSection())+'<div class="card"><h3 style="margin-bottom:6px">🎒 المستفيدين</h3>'
   +'<p class="muted" style="margin-bottom:12px">'+(prOnly?'كشف التسكين جدول واحد وكل واحد قدامه فرعه. اختار كل الكامبات أو كامب محدد.':'كشف التسكين جدول واحد وكل واحد قدامه فرعه، وتقرير بدلات الفروع كل فرع في صفحة لوحده.')+'</p>'
   +'<div class="msg" id="ben-admin-msg"></div>'
   +'<div class="field"><label>الكامب</label><select onchange="S.benCamp=this.value;'+(S.admin?'renderAdmin()':'renderOrg()')+'">'
@@ -3083,7 +3083,7 @@ function downloadAuditExcel(){
 }
 
 function renderAdmin(){
- const tabs=[['orgs','👥 المنظّمين'],['camps','🏕️ الكامبات'],['att','💰 البدلات'],['beneficiaries','🏕️ المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','📥 استيراد'],['settings','⚙️ الإعدادات']];
+ const tabs=[['orgs','👥 المنظّمين'],['camps','🏕️ الكامبات'],['att','💰 البدلات'],['beneficiaries','🎒 المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','📥 استيراد'],['settings','⚙️ الإعدادات']];
  let html=topbar('لوحة الأدمن');
  html+='<div class="stats"><div class="stat s1"><div class="n">'+S.orgs.length+'</div><div class="l">منظّم</div></div>'
  +'<div class="stat s2"><div class="n">'+S.allCamps.length+'</div><div class="l">كامب</div></div>'
