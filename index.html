@@ -2105,7 +2105,7 @@ function orgTabs(active){
  /* غير المعتمد: بياناتي بس، وليدر المعلومات يحتفظ بمراجعة البطاقات عشان يعتمد غيره */
  if(!idApproved()){
   if(!isInfoLeader())return '';
-  return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">بياناتي</button>'
+  return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">👤 بياناتي</button>'
    +'<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button></div>';
  }
  let extra='';
@@ -2116,7 +2116,7 @@ function orgTabs(active){
  if(isLeader())extra+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
  if(isInfoLeader())extra+='<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button>';
  if(!extra)return '';
- return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">بياناتي</button>'+extra+'</div>';
+ return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">👤 بياناتي</button>'+extra+'</div>';
 }
 async function loadIdReview(){
  if(S.idReviewLoading)return;S.idReviewLoading=true;S.idReviewError='';
@@ -3083,7 +3083,7 @@ function downloadAuditExcel(){
 }
 
 function renderAdmin(){
- const tabs=[['orgs','المنظّمين'],['camps','الكامبات'],['att','البدلات'],['beneficiaries','🏕️ المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','استيراد'],['settings','الإعدادات']];
+ const tabs=[['orgs','👥 المنظّمين'],['camps','🏕️ الكامبات'],['att','💰 البدلات'],['beneficiaries','🏕️ المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','📥 استيراد'],['settings','⚙️ الإعدادات']];
  let html=topbar('لوحة الأدمن');
  html+='<div class="stats"><div class="stat s1"><div class="n">'+S.orgs.length+'</div><div class="l">منظّم</div></div>'
  +'<div class="stat s2"><div class="n">'+S.allCamps.length+'</div><div class="l">كامب</div></div>'
