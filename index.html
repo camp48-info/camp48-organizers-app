@@ -35,7 +35,7 @@
   --sky:#2ea3d8;
   --orange:#f07d3a;
   --grey:#8a8f98;
-  --maroon:#7a1226;           /* عنابي شعار إدارة رسالة أعمدة */
+  --maroon:#7a1226;           /* عنابي شعار إدارة أعمدة رسالة */
   --maroon-soft:#f9e8ec;
   --bg:#f6faf0;
   color-scheme:light;
@@ -150,7 +150,7 @@ body{
     linear-gradient(180deg,var(--body-top) 0%,var(--bg) 340px,var(--body-bottom) 100%);
   background-attachment:fixed;
 }
-/* علامة مائية عامة: شعار إدارة رسالة أعمدة ورا كل الشاشات */
+/* علامة مائية عامة: شعار إدارة أعمدة رسالة ورا كل الشاشات */
 body::before{
   content:"";position:fixed;top:50%;left:50%;z-index:0;pointer-events:none;
   width:var(--watermark-size);aspect-ratio:640/478;
@@ -261,7 +261,7 @@ a{color:var(--accent-text);font-weight:700}
 .topbar .who small{display:block;color:var(--text-muted);font-weight:700;font-size:12.5px;margin-top:1px}
 
 
-/* ---------- شعار إدارة رسالة أعمدة (مدمج base64) ---------- */
+/* ---------- شعار إدارة أعمدة رسالة (مدمج base64) ---------- */
 .a3meda-logo{background:var(--a3meda-logo-image) center/contain no-repeat}
 .login-logo{width:min(196px,68vw);aspect-ratio:640/478;margin:0 auto 8px}
 .footer-logo{width:118px;aspect-ratio:640/478;margin:2px auto 0;opacity:.96}
@@ -569,7 +569,7 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
   <div class="organizer-band"><span class="label">Organizer</span></div>
 </header>
 <div class="wrap" id="app"></div>
-<div class="footer"><div class="a3meda-logo footer-logo" role="img" aria-label="إدارة رسالة أعمدة"></div><div class="slogan2">طريق جديد ... لتقوية العواميد</div></div>
+<div class="footer"><div class="a3meda-logo footer-logo" role="img" aria-label="إدارة أعمدة رسالة"></div><div class="slogan2">طريق جديد ... لتقوية العواميد</div></div>
 <div class="credit">Created by Mohamed Majd El-Din</div>
 <div id="print-area"></div>
 <div id="col-picker"></div>
@@ -1000,7 +1000,7 @@ function reportLogoUrl(){
 }
 function reportLogoImgHtml(){
  const u=reportLogoUrl();
- return u?'<img class="p-logo" alt="إدارة رسالة أعمدة" src="'+esc(u)+'">':'';
+ return u?'<img class="p-logo" alt="إدارة أعمدة رسالة" src="'+esc(u)+'">':'';
 }
 function printWatermarkHtml(){
  const u=reportLogoUrl();
@@ -1031,7 +1031,7 @@ function xlTh(label,key){const w=XL_COL_PT[key]||112;
 /* رقم كنص بصيغة ="0100..." عشان إكسيل ما ياكلش الصفر اللي في الأول */
 function xlTextCell(v,cls){return '<td class="'+(cls||'txt')+'">="'+xlEsc(v)+'"</td>';}
 function xlHeadRows(title,colspan){
- return '<tr><td class="xl-brand" colspan="'+colspan+'">إدارة رسالة أعمدة</td></tr>'
+ return '<tr><td class="xl-brand" colspan="'+colspan+'">إدارة أعمدة رسالة</td></tr>'
   +'<tr><td class="xl-sub" colspan="'+colspan+'">طريق جديد ... لتقوية العواميد</td></tr>'
   +'<tr><td class="xl-title" colspan="'+colspan+'">'+xlEsc(title)+'</td></tr>'
   +'<tr><td class="xl-date" colspan="'+colspan+'">'+xlEsc(new Date().toLocaleDateString('ar-EG'))+'</td></tr>';
@@ -1139,7 +1139,7 @@ function buildIdCardsPrintHtml(rows){
  const multi=!S.entryCamp;
  let html=printWatermarkHtml()+'<div class="p-head">'+reportLogoImgHtml()
   +'<div class="p-title"><h2>'+esc(idCardsTitle())+'</h2>'
-  +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
+  +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
   +'<div class="p-total" style="margin:0 0 6px">إجمالي المنظمين: '+rows.length+'</div>';
  let camp=null,inCamp=0;
@@ -1623,7 +1623,7 @@ function renderLogin(err){
  document.body.classList.add('login-mode');
  const ben=S.loginMode==='beneficiary';
  app.innerHTML=(CONFIG.apiUrl?'':'<div class="msg show msg-error" style="margin-bottom:12px">وضع تجريبي محلي — البيانات على الجهاز ده بس. أدمن: admin / Camp48@2026 · منظّم: ORG001 / temp1234 · مستفيد: benef2026</div>')+'<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48"></div>'
- +'<div class="card login-card"><div class="a3meda-logo login-logo" role="img" aria-label="إدارة رسالة أعمدة"></div>'
+ +'<div class="card login-card"><div class="a3meda-logo login-logo" role="img" aria-label="إدارة أعمدة رسالة"></div>'
  +'<h2 style="text-align:center;margin-bottom:6px">أهلاً بيك يا بطل</h2><p class="muted" style="text-align:center;margin-bottom:16px">'
  +(ben?'ادخل بباسورد المستفيدين اللي معاك':'ادخل بالكود والباسورد بتوعك')+'</p>'
  +'<div class="login-tabs"><button type="button" class="'+(!ben?'active':'')+'" onclick="S.loginMode=\'org\';renderLogin()">منظّم</button>'
@@ -1685,7 +1685,7 @@ function genTempPw(){const A='23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstu
 function renderChangePassword(forced){
  document.body.classList.add('login-mode');
  app.innerHTML='<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48"></div>'
- +'<div class="card login-card"><div class="a3meda-logo login-logo" role="img" aria-label="إدارة رسالة أعمدة"></div>'
+ +'<div class="card login-card"><div class="a3meda-logo login-logo" role="img" aria-label="إدارة أعمدة رسالة"></div>'
  +'<h2 style="text-align:center;margin-bottom:6px">غيّر الباسورد المؤقت</h2>'
  +'<p class="muted" style="text-align:center;margin-bottom:16px">أهلاً ' +esc(S.user&&S.user.name||'بيك')+'، قبل ما تكمل لازم تعمل باسورد جديد خاص بيك. الباسورد 8 حروف أو أرقام على الأقل، ومختلف عن المؤقت.</p>'
  +'<div class="msg" id="cp-msg"></div>'
@@ -2298,7 +2298,7 @@ function benAllowancesTotal(rows){
 function benHeadHtml(kind,camp){
  return '<div class="p-head">'+reportLogoImgHtml()
   +'<div class="p-title"><h2>'+esc(benReportTitle(kind,camp))+'</h2>'
-  +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
+  +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
 }
 function benTableHtml(kind,g,escFn,forExcel){
@@ -2745,7 +2745,7 @@ function printAtt(cols){
  const camp=S.allCamps.find(c=>String(c.id)===String(S.entryCamp));
  document.getElementById('print-area').innerHTML=printWatermarkHtml()+'<div class="p-head">'+reportLogoImgHtml()
  +'<div class="p-title"><h2>كامب 48 — بدلات المنظمين'+(camp?' · كامب '+esc(camp.number):'')+'</h2>'
- +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
+ +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
  +'<table class="sig-table"><colgroup>'+cols.map(c=>'<col style="width:'
    +({num:5,name:26,committee:15,role:12,branch:13,phone:15,allowances:12,signature:24}[c.key]||14)+'%">').join('')+'</colgroup>'
