@@ -436,9 +436,11 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
   body{background:#fff}
   body::before{display:none!important;content:none}
   .app-header,.demo-banner,.wrap,.footer,.credit,.theme-toggle{display:none!important}
-  #print-area{display:block;padding:0;color:#000}
+  #print-area{display:block;padding:0;color:#000;position:relative;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #print-area>*:not(.p-watermark){position:relative;z-index:1}
+  #print-area .p-watermark{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:150mm;max-width:62%;opacity:.07;z-index:0;pointer-events:none}
   #print-area .p-head{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:2px solid #14532d;padding-bottom:8px;margin-bottom:10px}
-  #print-area .p-logo{width:150px;height:64px;background:var(--report-logo-image,var(--a3meda-logo-image)) center/contain no-repeat;flex:0 0 auto}
+  #print-area .p-logo{width:150px;height:72px;object-fit:contain;flex:0 0 auto;display:block}
   #print-area .p-title{text-align:center;flex:1}
   #print-area h2{font-size:20px;margin:0 0 4px}
   #print-area .p-sub{font-size:13px;color:#333}
@@ -982,22 +984,46 @@ function confirmPrint(){
  printAtt(REPORT_COLUMNS.filter(c=>keys.includes(c.key)));
 }
 
+/* لوجو التقارير: صورة حقيقية <img> مش خلفية CSS، لأن المتصفح بيحذف الخلفيات في الطباعة */
+function reportLogoUrl(){
+ try{
+  const cs=getComputedStyle(document.documentElement);
+  const v=(cs.getPropertyValue('--report-logo-image')||'').trim()
+        ||(cs.getPropertyValue('--a3meda-logo-image')||'').trim();
+  const m=v.match(/url\(\s*(['"]?)(.*?)\1\s*\)/s);
+  return m?m[2]:'';
+ }catch(e){return '';}
+}
+function reportLogoImgHtml(){
+ const u=reportLogoUrl();
+ return u?'<img class="p-logo" alt="إدارة رسالة أعمدة" src="'+esc(u)+'">':'';
+}
+function printWatermarkHtml(){
+ const u=reportLogoUrl();
+ return u?'<img class="p-watermark" alt="" aria-hidden="true" src="'+esc(u)+'">':'';
+}
+async function printWhenReady(){
+ const imgs=[...document.querySelectorAll('#print-area img')];
+ await Promise.race([
+  Promise.all(imgs.map(im=>im.complete?Promise.resolve():new Promise(res=>{im.onload=res;im.onerror=res;}))),
+  new Promise(res=>setTimeout(res,2000))]);
+ window.print();
+}
+
 function downloadCsv(){
  const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const camp=(S.allCamps||[]).find(c=>String(c.id)===String(S.entryCamp));
  const cols=getReportColumns();
  const head=cols.map(c=>c.label);
  const rows=sortedEntries().map((r,i)=>cols.map(c=>c.val(r,i)));
- const logoVar=getComputedStyle(document.documentElement).getPropertyValue('--report-logo-image').trim()
-   ||getComputedStyle(document.documentElement).getPropertyValue('--a3meda-logo-image').trim();
- const logoUrl=(logoVar.match(/url\((.*)\)/)||[])[1]||'';
+ const logoUrl=reportLogoUrl();
  const title='كامب 48 — بدلات المنظمين'+(camp?' · كامب '+camp.number:'');
  const html='<html xmlns:x="urn:schemas-microsoft-com:office:excel" dir="rtl"><head><meta charset="utf-8">'
   +'<style>@page{size:A4 landscape;mso-page-orientation:landscape;margin:12mm 10mm}'
   +'body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse;width:100%}'
   +'th,td{border:1px solid #999;padding:6px 8px;text-align:right;font-size:12pt}'
   +'th{background:#e8f3e8}.sig{height:34pt;min-width:110pt}.total{font-weight:bold;font-size:14pt}</style></head><body>'
-  +(logoUrl?'<img src='+logoUrl+' height="64"><br>':'')
+  +(logoUrl?'<div style="text-align:center"><img src="'+escHtml(logoUrl)+'" width="128" height="96" alt="إدارة رسالة أعمدة"></div>':'')
   +'<h2 style="text-align:center">'+escHtml(title)+'</h2>'
   +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
   +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
@@ -1060,7 +1086,7 @@ function idCardImgHtml(src,label){
 }
 function buildIdCardsPrintHtml(rows){
  const multi=!S.entryCamp;
- let html='<div class="p-head"><div class="p-logo" role="img" aria-label="لوجو الهيدر"></div>'
+ let html=printWatermarkHtml()+'<div class="p-head">'+reportLogoImgHtml()
   +'<div class="p-title"><h2>'+esc(idCardsTitle())+'</h2>'
   +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
@@ -1081,9 +1107,7 @@ function buildIdCardsPrintHtml(rows){
 }
 function buildIdCardsExcelHtml(rows){
  const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const logoVar=getComputedStyle(document.documentElement).getPropertyValue('--report-logo-image').trim()
-   ||getComputedStyle(document.documentElement).getPropertyValue('--a3meda-logo-image').trim();
- const logoUrl=(logoVar.match(/url\((.*)\)/)||[])[1]||'';
+ const logoUrl=reportLogoUrl();
  const img=(src,label)=>src?'<img src="'+escHtml(src)+'" width="320" height="200" alt="'+label+'">':'مش مرفوعة';
  let camp=null,body='';
  rows.forEach((r,i)=>{
@@ -1098,7 +1122,7 @@ function buildIdCardsExcelHtml(rows){
   +'th,td{border:1px solid #999;padding:6px 8px;text-align:right;font-size:12pt;vertical-align:middle}'
   +'th{background:#e8f3e8}.camp{background:#d9ead3;font-weight:bold;font-size:14pt}'
   +'td.photo{width:330px;height:210px;text-align:center}.total{font-weight:bold;font-size:14pt}</style></head><body>'
-  +(logoUrl?'<img src='+logoUrl+' height="64"><br>':'')
+  +(logoUrl?'<div style="text-align:center"><img src="'+escHtml(logoUrl)+'" width="128" height="96" alt="إدارة رسالة أعمدة"></div>':'')
   +'<h2 style="text-align:center">'+escHtml(idCardsTitle())+'</h2>'
   +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
   +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
@@ -2204,7 +2228,7 @@ function benReportTitle(kind,camp){
  return 'كامب 48 — '+(kind==='housing'?'كشف التسكين':'تقرير بدلات الفروع')+' · كامب '+camp;
 }
 function benHeadHtml(kind,camp){
- return '<div class="p-head"><div class="p-logo" role="img" aria-label="لوجو الهيدر"></div>'
+ return '<div class="p-head">'+reportLogoImgHtml()
   +'<div class="p-title"><h2>'+esc(benReportTitle(kind,camp))+'</h2>'
   +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>';
@@ -2231,22 +2255,20 @@ function buildBeneficiariesPrintHtml(kind){
   +'<div class="ben-branch-title">فرع '+esc(g.branch)+' — '+g.rows.length+' مستفيد</div>'
   +benTableHtml(kind,g,esc)+'</section>').join('');
  if(kind==='allowances')html+='<div class="p-total">الإجمالي العام: '+money(grand)+'</div>';
- return html;
+ return printWatermarkHtml()+html;
 }
 function printBeneficiaries(kind){
  if(!beneficiaryGroups().length){toastError('مافيش مستفيدين في الكامب ده لسه.');msg('ben-admin-msg','مافيش مستفيدين في الكامب ده لسه.');return;}
  document.getElementById('print-area').innerHTML=buildBeneficiariesPrintHtml(kind);
- window.print();
+ printWhenReady();
 }
 function buildBeneficiariesExcelHtml(kind){
  const escHtml=v=>String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
- const logoVar=getComputedStyle(document.documentElement).getPropertyValue('--report-logo-image').trim()
-  ||getComputedStyle(document.documentElement).getPropertyValue('--a3meda-logo-image').trim();
- const logoUrl=(logoVar.match(/url\((.*)\)/)||[])[1]||'';
+ const logoUrl=reportLogoUrl();
  const groups=beneficiaryGroups();
  const grand=groups.reduce((a,g)=>a+g.rows.reduce((x,b)=>x+Number(b.allowances||0),0),0);
  const sections=groups.map(g=>'<div class="branch-section">'
-  +(logoUrl?'<img src='+logoUrl+' height="64"><br>':'')
+  +(logoUrl?'<div style="text-align:center"><img src="'+escHtml(logoUrl)+'" width="128" height="96" alt="إدارة رسالة أعمدة"></div>':'')
   +'<h2 style="text-align:center">'+escHtml(benReportTitle(kind,g.camp))+'</h2>'
   +'<p style="text-align:center">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</p>'
   +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
@@ -2357,6 +2379,7 @@ function downloadAuditExcel(){
   +'body{font-family:Calibri,Arial,sans-serif}table{border-collapse:collapse;width:100%}'
   +'th,td{border:1px solid #999;padding:6px 8px;text-align:right;font-size:12pt;vertical-align:top}'
   +'th{background:#e8f3e8}.total{font-weight:bold;font-size:14pt}</style></head><body>'
+  +(reportLogoUrl()?'<div style="text-align:center"><img src="'+escHtml(reportLogoUrl())+'" width="128" height="96" alt="إدارة رسالة أعمدة"></div>':'')
   +'<h2 style="text-align:center">كامب 48 — تقرير الحركات</h2>'
   +'<p style="text-align:center">'+escHtml(new Date().toLocaleDateString('ar-EG'))+'</p>'
   +'<table><thead><tr><th>الوقت</th><th>المستخدم</th><th>الكود</th><th>الحركة</th><th>التفاصيل</th></tr></thead><tbody>'
@@ -2619,14 +2642,14 @@ async function syncSheet(){try{const j=await post('/api/a/sync');msg('att-admin-
 function printAtt(cols){
  cols=(cols&&cols.length)?cols:getReportColumns();
  const camp=S.allCamps.find(c=>String(c.id)===String(S.entryCamp));
- document.getElementById('print-area').innerHTML='<div class="p-head"><div class="p-logo" role="img" aria-label="لوجو الهيدر"></div>'
+ document.getElementById('print-area').innerHTML=printWatermarkHtml()+'<div class="p-head">'+reportLogoImgHtml()
  +'<div class="p-title"><h2>كامب 48 — بدلات المنظمين'+(camp?' · كامب '+esc(camp.number):'')+'</h2>'
  +'<div class="p-sub">إدارة رسالة أعمدة · طريق جديد ... لتقوية العواميد</div></div>'
  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
  +'<table><thead><tr>'+cols.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'
  +sortedEntries().map((r,i)=>'<tr>'+cols.map(c=>'<td'+(c.key==='signature'?' class="sig"':'')+'>'+esc(c.key==='allowances'?money(c.val(r,i)):c.val(r,i))+'</td>').join('')+'</tr>').join('')
  +'</tbody></table><div class="p-total">الإجمالي: '+money(S.total)+' · '+S.entries.length+' منظّم</div>';
- window.print();
+ printWhenReady();
 }
 function tabImport(){
  return '<div class="card"><h3 style="margin-bottom:6px">استيراد المنظّمين مرة واحدة</h3>'
