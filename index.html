@@ -2110,6 +2110,7 @@ function orgTabs(active){
  }
  let extra='';
  if(isInfoCommittee())extra+='<button class="'+(active==='camps'?'active':'')+'" onclick="S.orgView=\'camps\';renderOrg()">🏕️ الكامبات</button>';
+ extra+='<button class="'+(active==='reports'?'active':'')+'" onclick="S.orgView=\'reports\';renderOrg()">📊 التقارير</button>';
  if(canSeeAllowancesReport())extra+='<button class="'+(active==='report'?'active':'')+'" onclick="S.orgView=\'report\';renderOrg()">💰 تقرير البدلات</button>';
  if(canSeeBeneficiaries())extra+='<button class="'+(active==='beneficiaries'?'active':'')+'" onclick="S.orgView=\'beneficiaries\';renderOrg()">🎒 المستفيدين</button>';
  if(canViewInventory())extra+='<button class="'+(active==='inventory'?'active':'')+'" onclick="S.orgView=\'inventory\';renderOrg()">📦 جرد اللجنة</button>';
@@ -2178,12 +2179,30 @@ function idBox(side,label,file){
  +'<label class="btn btn-ghost btn-sm" style="cursor:pointer">'+(done?'استبدال الصورة':'رفع صورة')
  +'<input type="file" accept="image/*" class="hidden" onchange="uploadId(\''+side+'\',this)"></label></div>';
 }
+function reportsSection(){
+ const card=(icon,title,desc,go)=>'<div class="list-item"><b>'+icon+' '+title+'</b><div class="muted">'+desc+'</div><div class="actions"><button class="btn btn-sm" style="width:auto" onclick="'+go+'">فتح التقرير</button></div></div>';
+ let html='<div class="card"><h3 style="margin-bottom:6px">📊 التقارير</h3><p class="muted" style="margin-bottom:12px">دي التقارير المفتوحة ليك حسب لجنتك ودورك، وكل تقرير تقدر تختار الكامب منه.</p>';
+ if(S.admin){
+  html+=card('💰','بدلات المنظّمين','كشف البدلات وكشف البطايق PDF وإكسيل',"S.tab='att';renderAdmin()");
+  html+=card('🎒','المستفيدين','كشف التسكين وبدلات الفروع PDF وإكسيل',"S.tab='beneficiaries';renderAdmin()");
+  html+=card('📦','جرد اللجان','جرد كل اللجان وتقرير الطباعة بالتوقيع',"S.tab='inventory';renderAdmin()");
+  html+=card('⭐','تقييمات الكامب','تقييمات كل اللجان مجمعة باللجنة',"S.tab='evals';renderAdmin()");
+  html+=card('🧾','تقرير الحركات','مين عمل إيه وامتى على البرنامج',"S.tab='audit';renderAdmin()");
+ }else{
+  if(canSeeAllowancesReport())html+=card('💰','تقرير البدلات','بدلات المنظّمين وكشف البطايق PDF وإكسيل',"S.orgView='report';renderOrg()");
+  if(canSeeBeneficiaries())html+=card('🎒','المستفيدين',isPRHousingOnly()?'كشف التسكين لكل الكامبات، اختار الكامب':'كشف التسكين وبدلات الفروع PDF وإكسيل',"S.orgView='beneficiaries';renderOrg()");
+  if(canViewInventory())html+=card('📦','جرد اللجنة',isServicesLeader()?'جرد كل اللجان وتقرير الطباعة بالتوقيع':'جرد لجنتك السابق وتقرير الطباعة بالتوقيع',"S.orgView='inventory';renderOrg()");
+  if(isLeader())html+=card('⭐','تقييمات الكامب','تقييم أعضاء لجنتك والتقييمات المفتوحة ليك',"S.orgView='evals';renderOrg()");
+ }
+ return html+'</div>';
+}
 function renderOrg(){
  const u=S.user;
  if(isInfoCommittee()&&S.orgView==='camps'){
   app.innerHTML=topbar('🏕️ الكامبات')+orgTabs('camps')+infoCampsSection();
   return;
  }
+ if(S.orgView==='reports'){app.innerHTML=topbar('📊 التقارير')+orgTabs('reports')+reportsSection();return;}
  if(canSeeBeneficiaries()&&S.orgView==='beneficiaries'){
   app.innerHTML=topbar('🎒 المستفيدين')+orgTabs('beneficiaries')+beneficiariesSection();
   return;
@@ -3083,13 +3102,13 @@ function downloadAuditExcel(){
 }
 
 function renderAdmin(){
- const tabs=[['orgs','👥 المنظّمين'],['camps','🏕️ الكامبات'],['att','💰 البدلات'],['beneficiaries','🎒 المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','📥 استيراد'],['settings','⚙️ الإعدادات']];
+ const tabs=[['orgs','👥 المنظّمين'],['camps','🏕️ الكامبات'],['att','💰 البدلات'],['beneficiaries','🎒 المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['idreview','🪪 مراجعة البطاقات'],['import','📥 استيراد'],['settings','⚙️ الإعدادات'],['reports','📊 التقارير']];
  let html=topbar('لوحة الأدمن');
  html+='<div class="stats"><div class="stat s1"><div class="n">'+S.orgs.length+'</div><div class="l">منظّم</div></div>'
  +'<div class="stat s2"><div class="n">'+S.allCamps.length+'</div><div class="l">كامب</div></div>'
  +'<div class="stat s3"><div class="n">'+money(S.total)+'</div><div class="l">إجمالي البدلات</div></div></div>';
  html+='<div class="tabs">'+tabs.map(t=>'<button class="'+(S.tab===t[0]?'active':'')+'" onclick="S.tab=\''+t[0]+'\';renderAdmin()">'+t[1]+'</button>').join('')+'</div>';
- html+={orgs:tabOrgs,camps:tabCamps,att:tabAtt,beneficiaries:beneficiariesSection,inventory:inventorySection,audit:auditSection,evals:tabEvals,idreview:idReviewSection,import:tabImport,settings:tabSettings}[S.tab]();
+ html+={orgs:tabOrgs,camps:tabCamps,att:tabAtt,beneficiaries:beneficiariesSection,inventory:inventorySection,audit:auditSection,evals:tabEvals,idreview:idReviewSection,import:tabImport,settings:tabSettings,reports:reportsSection}[S.tab]();
  app.innerHTML=html;
 }
 function committeeOptions(sel){return COMMITTEES.map(c=>'<option '+(c===sel?'selected':'')+'>'+esc(c)+'</option>').join('');}
