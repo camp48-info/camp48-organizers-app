@@ -623,7 +623,7 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:''};
+let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:''};
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number(n||0).toLocaleString('ar-EG')+' جنيه';
@@ -1645,7 +1645,7 @@ async function mockApi(action,p){
    const camps=db.camps.map(c=>({row:c.id,no:c.number,desc:c.label||'',date:c.day||'',open:!!c.active}));
    const memberView=o=>({code:o.code,name:o.name,committee:o.committee,role:o.committee_role,
     nationalId:o.nat_id,phone:o.phone,email:o.email||'',hasFront:!!o.front_file,hasBack:!!o.back_file,active:!!o.active});
-   if(sess.admin)return{ok:true,all:true,members:[],evals:db.evals,hrEvals:[],canSeeHr:false,camps};
+   if(sess.admin)return{ok:true,all:true,members:[],evals:db.evals,hrEvals:[],canSeeHr:false,camps,criteriaByCommittee:db.criteriaByCommittee||{}};
    const me=myOrg();
    if(!me||me.idStatus!=='approved'||!/ليدر/.test(me.committee_role||''))fail('التقييمات بتتفتح بعد اعتماد البطاقة، ولليدرز بس.');
    const isHR=me.committee==='لجنة HR';
@@ -1653,7 +1653,7 @@ async function mockApi(action,p){
    const members=db.orgs.filter(o=>o.active&&o.committee===me.committee&&o.code!==me.code).map(memberView);
    return{ok:true,all:isHR,committee:me.committee,members,
     evals:isHR?db.evals:db.evals.filter(e=>e.leaderCode===me.code),
-    hrEvals:canSeeHr?db.evals.filter(e=>e.sentTechnical):[],canSeeHr,camps};
+    hrEvals:canSeeHr?db.evals.filter(e=>e.sentTechnical):[],canSeeHr,camps,criteriaByCommittee:db.criteriaByCommittee||{}};
   }
   case 'evalSave':{
    if(sess.admin)fail('الأدمن بيشوف التقييمات بس، التقييم من الليدر.');
@@ -1664,17 +1664,24 @@ async function mockApi(action,p){
    if(target.committee!==me.committee)fail('تقدر تقيّم أعضاء لجنتك بس.');
    const camp=db.camps.find(c=>String(c.number)===String(p.camp));
    if(!camp)fail('الكامب ده مش موجود.');
-   const vals=['commitment','cooperation','performance','initiative'].map(k=>Number(p[k]));
-   if(vals.some(v=>!(v>=1&&v<=5)))fail('قيّم المعايير الأربعة من 1 لـ 5.');
-   const avg=Math.round(vals.reduce((a,b)=>a+b,0)/4*100)/100;
+   const vals=(Array.isArray(p.scores)&&p.scores.length?p.scores:['commitment','cooperation','performance','initiative'].map(k=>p[k])).map(Number);
+   if(!vals.length||vals.some(v=>!(v>=1&&v<=5)))fail('قيّم كل بنود التقييم من 1 لـ 5.');
+   const avg=Math.round(vals.reduce((a,b)=>a+b,0)/vals.length*100)/100;
    const ex=db.evals.find(e=>e.camp===String(p.camp)&&e.code===p.code&&e.leaderCode===me.code);
    const rec={row:ex?ex.row:db.nextId++,camp:String(p.camp),code:target.code,name:target.name,
     committee:target.committee,leaderCode:me.code,leaderName:me.name,
     commitment:vals[0],cooperation:vals[1],performance:vals[2],initiative:vals[3],
-    average:avg,notes:String(p.notes||'').trim(),at:new Date().toISOString().slice(0,16).replace('T',' ')};
+    average:avg,criteria:Array.isArray(p.criteria)?p.criteria:[],scores:vals,notes:String(p.notes||'').trim(),at:new Date().toISOString().slice(0,16).replace('T',' ')};
    if(ex)Object.assign(ex,rec);else db.evals.push(rec);
    mockSave(db);
    return{ok:true,evals:db.evals.filter(e=>e.leaderCode===me.code)};
+  }
+  case 'evalCriteriaSave':{
+   if(!sess.admin)fail('بنود التقييم للأدمن بس.');
+   const criteria=(p.criteria||[]).map(x=>String(x).trim()).filter(Boolean);
+   if(!COMMITTEES.includes(p.committee)||!criteria.length)fail('اختار لجنة وحط بند واحد على الأقل.');
+   db.criteriaByCommittee=db.criteriaByCommittee||{};db.criteriaByCommittee[p.committee]=criteria;mockSave(db);
+   return{ok:true,committee:p.committee,criteria};
   }
   case 'evalSendTechnical':{
    const me=myOrg();
@@ -2512,6 +2519,14 @@ function downloadInventoryExcel(){
 
 /* ---------- تقييمات الكامب (ليدر اللجنة → ليدر HR) ---------- */
 const EVAL_CRITERIA=[['commitment','الالتزام'],['cooperation','التعاون'],['performance','الأداء'],['initiative','المبادرة']];
+const DEFAULT_EVAL_CRITERIA=EVAL_CRITERIA.map(c=>c[1]);
+function evalCriteriaFor(committee){const d=S.evalData;const list=d&&d.criteriaByCommittee&&d.criteriaByCommittee[committee];
+ return (Array.isArray(list)&&list.length)?list:DEFAULT_EVAL_CRITERIA;}
+function evalScoresOf(e){if(Array.isArray(e.scores)&&e.scores.length)return e.scores.map(Number);
+ return [e.commitment,e.cooperation,e.performance,e.initiative].map(Number);}
+function evalCriteriaOf(e){return (Array.isArray(e.criteria)&&e.criteria.length)?e.criteria:DEFAULT_EVAL_CRITERIA;}
+function evalBreakdown(e){const crit=evalCriteriaOf(e),scores=evalScoresOf(e);
+ return crit.map((c,i)=>esc(c)+': <b>'+esc(scores[i]!=null?scores[i]:'—')+'</b>').join('<br>');}
 function isLeader(){return !!(S.user&&idApproved()&&/ليدر/.test(S.user.committee_role||''));}
 function evalCampNo(c){return String(c.number!=null?c.number:(c.no!=null?c.no:c.id));}
 function evalCamps(){const d=S.evalData;let camps=(d&&d.camps&&d.camps.length)?d.camps:(S.admin?S.allCamps:S.camps);
@@ -2532,33 +2547,36 @@ function myEvalFor(code){const d=S.evalData;if(!d)return null;
  return (d.evals||[]).find(e=>String(e.camp)===String(S.evalCamp)&&e.code===code&&
   (S.admin||e.leaderCode===(S.user&&S.user.code)))||null;}
 function initEvalDrafts(){const d=S.evalData;if(!d)return;S.evalDraft={};
- (d.members||[]).forEach(m=>{const ex=myEvalFor(m.code);
-  S.evalDraft[m.code]=ex?{commitment:ex.commitment,cooperation:ex.cooperation,performance:ex.performance,
-   initiative:ex.initiative,notes:ex.notes||''}
-   :{commitment:0,cooperation:0,performance:0,initiative:0,notes:''};});}
+ (d.members||[]).forEach(m=>{const ex=myEvalFor(m.code);const crit=evalCriteriaFor(m.committee||d.committee);
+  const scores=ex?evalScoresOf(ex):[];const draft={notes:ex?ex.notes||'':''};
+  crit.forEach((c,i)=>{draft['c'+i]=Number(scores[i]||0);});
+  S.evalDraft[m.code]=draft;});}
 function setEvalScore(code,key,v){if(!S.evalDraft[code])S.evalDraft[code]={notes:''};
  S.evalDraft[code][key]=v;
  const box=document.getElementById('eval-stars-'+code+'-'+key);
  if(box)[...box.children].forEach((b,i)=>b.classList.toggle('on',i<v));
  const avg=document.getElementById('eval-avg-'+code);
- if(avg){const vals=EVAL_CRITERIA.map(c=>Number(S.evalDraft[code][c[0]]||0));
-  avg.textContent=vals.every(x=>x>0)?('المتوسط: '+(vals.reduce((a,b)=>a+b,0)/4).toFixed(2)+' / 5'):'';}}
+ if(avg){const member=(S.evalData.members||[]).find(m=>m.code===code)||{};const crit=evalCriteriaFor(member.committee||S.evalData.committee);const vals=crit.map((c,i)=>Number(S.evalDraft[code]['c'+i]||0));
+  avg.textContent=vals.every(x=>x>0)?('المتوسط: '+(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)+' / 5'):'';}}
 async function saveEval(code,btn){
  const d=S.evalDraft[code]||{};
  const notesEl=document.getElementById('eval-notes-'+code);
- const payload={camp:String(S.evalCamp),code,commitment:Number(d.commitment||0),
-  cooperation:Number(d.cooperation||0),performance:Number(d.performance||0),
-  initiative:Number(d.initiative||0),notes:notesEl?notesEl.value.trim():''};
+ const member0=(S.evalData.members||[]).find(m=>m.code===code)||{};
+ const criteria=evalCriteriaFor(member0.committee||S.evalData.committee);
+ const scores=criteria.map((c,i)=>Number(d['c'+i]||0));
+ const payload={camp:String(S.evalCamp),code,criteria,scores,
+  commitment:scores[0]||0,cooperation:scores[1]||0,performance:scores[2]||0,initiative:scores[3]||0,
+  notes:notesEl?notesEl.value.trim():''};
  if(!payload.camp)return msg('eval-msg','اختار الكامب الأول.');
- if([payload.commitment,payload.cooperation,payload.performance,payload.initiative].some(v=>!(v>=1&&v<=5)))
-  return msg('eval-msg','قيّم المعايير الأربعة (الالتزام، التعاون، الأداء، المبادرة) من 1 لـ 5 الأول.');
+ if(scores.some(v=>!(v>=1&&v<=5)))
+  return msg('eval-msg','قيّم كل بنود التقييم ('+criteria.join('، ')+') من 1 لـ 5 الأول.');
  if(btn)setBusy(btn,'جاري الحفظ...');toastLoading('جاري الحفظ...');
  const prevEvals=S.evalData?JSON.parse(JSON.stringify(S.evalData.evals||[])):null;
- if(S.evalData){const avg=(payload.commitment+payload.cooperation+payload.performance+payload.initiative)/4;
+ if(S.evalData){const avg=payload.scores.reduce((a,b)=>a+b,0)/payload.scores.length;
   const member=(S.evalData.members||[]).find(m=>m.code===code)||{};
   const optimistic={camp:payload.camp,code,name:member.name||'',committee:member.committee||S.user.committee,
    leaderCode:S.user.code,leaderName:S.user.name,commitment:payload.commitment,cooperation:payload.cooperation,
-   performance:payload.performance,initiative:payload.initiative,average:Math.round(avg*100)/100,notes:payload.notes};
+   performance:payload.performance,initiative:payload.initiative,criteria:payload.criteria,scores:payload.scores,average:Math.round(avg*100)/100,notes:payload.notes};
   S.evalData.evals=(S.evalData.evals||[]).filter(e=>!(String(e.camp)===String(payload.camp)&&e.code===code&&e.leaderCode===S.user.code));
   S.evalData.evals.push(optimistic);initEvalDrafts();
   if(S.admin)renderAdmin();else renderOrg();}
@@ -2580,19 +2598,19 @@ function evalCampSelect(allOption){
 }
 function evalMemberCard(m){
  const d=S.evalDraft[m.code]||{notes:''};const ex=myEvalFor(m.code);
- const vals=EVAL_CRITERIA.map(c=>Number(d[c[0]]||0));
+ const crit=evalCriteriaFor(m.committee||S.evalData.committee);const vals=crit.map((c,i)=>Number(d['c'+i]||0));
  let html='<div class="list-item"><div class="head"><span class="name">'+esc(m.name)+'</span>'
   +(ex?'<span class="eval-badge">اتقيّم ✓</span>':'')+'</div>'
   +'<div class="sub">'+roleBadge(m.committee_role||m.role)+' · الكود: <b>'+esc(m.code)+'</b></div>';
- EVAL_CRITERIA.forEach(c=>{
-  html+='<div class="eval-crit"><div class="cl">'+c[1]+'</div><div class="eval-stars" id="eval-stars-'+esc(m.code)+'-'+c[0]+'">'
-   +[1,2,3,4,5].map(v=>'<button type="button" aria-label="'+c[1]+' '+v+'" class="'+(Number(d[c[0]]||0)>=v?'on':'')
-     +'" onclick="setEvalScore(\''+esc(m.code)+'\',\''+c[0]+'\','+v+')">★</button>').join('')
+ crit.forEach((label,i)=>{const key='c'+i;
+  html+='<div class="eval-crit"><div class="cl">'+esc(label)+'</div><div class="eval-stars" id="eval-stars-'+esc(m.code)+'-'+key+'">'
+   +[1,2,3,4,5].map(v=>'<button type="button" aria-label="'+esc(label)+' '+v+'" class="'+(Number(d[key]||0)>=v?'on':'')
+     +'" onclick="setEvalScore(\''+esc(m.code)+'\',\''+key+'\','+v+')">★</button>').join('')
    +'</div></div>';});
  html+='<div class="field" style="margin-top:10px"><label>ملاحظات</label>'
   +'<textarea class="eval-notes" id="eval-notes-'+esc(m.code)+'" rows="2" placeholder="ملاحظاتك على العضو في الكامب ده (اختياري)">'+esc(d.notes||'')+'</textarea></div>'
   +'<div class="btn-row" style="align-items:center"><span class="eval-avg" id="eval-avg-'+esc(m.code)+'">'
-  +(vals.every(v=>v>0)?'المتوسط: '+(vals.reduce((a,b)=>a+b,0)/4).toFixed(2)+' / 5':'')+'</span>'
+  +(vals.every(v=>v>0)?'المتوسط: '+(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)+' / 5':'')+'</span>'
   +'<button type="button" class="btn" style="flex:1" onclick="saveEval(\''+esc(m.code)+'\',this)">'
   +(ex?'تحديث التقييم':'حفظ التقييم')+'</button></div></div>';
  return html;
@@ -2625,11 +2643,11 @@ function evalAllSection(){
  comms.forEach(c=>{
   html+='<h3 style="margin:16px 0 10px">'+dot(c)+esc(c)+'</h3>'
    +'<div class="table-scroll"><table><thead><tr>'+(isHrLeader()?'<th>إرسال للفنية</th>':'')+'<th>العضو</th><th>الليدر</th><th>كامب</th>'
-   +EVAL_CRITERIA.map(x=>'<th>'+x[1]+'</th>').join('')
+   +'<th>بنود التقييم</th>'
    +'<th>المتوسط</th><th>ملاحظات</th></tr></thead><tbody>'
    +byComm[c].slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(e=>'<tr>'+(isHrLeader()?'<td style="text-align:center"><input type="checkbox" class="eval-send-tech" data-camp="'+esc(e.camp)+'" data-code="'+esc(e.code)+'" data-leader="'+esc(e.leaderCode||'')+'" '+(e.sentTechnical?'checked':'')+' style="width:22px;height:22px">'+(e.sentTechnical?'<div class="muted">اتبعت ✓</div>':'')+'</td>':'')+'<td><b>'+esc(e.name)+'</b><div class="muted">'+esc(e.code)+'</div></td>'
      +'<td>'+esc(e.leaderName||e.leaderCode||'—')+'</td><td>'+esc(e.camp)+'</td>'
-     +EVAL_CRITERIA.map(x=>'<td>'+esc(e[x[0]])+'</td>').join('')
+     +'<td>'+evalBreakdown(e)+'</td>'
      +'<td class="eval-avg">'+Number(e.average||0).toFixed(2)+'</td><td>'+esc(e.notes||'—')+'</td></tr>').join('')
    +'</tbody></table></div>';});
  return html+'</div>';
@@ -2645,14 +2663,43 @@ function evalHrSection(){
  html+='<div class="eval-sum"><div class="info-item"><div class="k">'+dot('لجنة HR')+'متوسط التقييمات المرسلة</div>'
   +'<div class="v eval-avg">'+avg.toFixed(2)+' / 5</div><div class="muted">'+evals.length+' تقييم</div></div></div>'
   +'<div class="table-scroll"><table><thead><tr><th>العضو</th><th>الليدر</th><th>كامب</th>'
-  +EVAL_CRITERIA.map(x=>'<th>'+x[1]+'</th>').join('')
+  +'<th>بنود التقييم</th>'
   +'<th>المتوسط</th><th>ملاحظات</th></tr></thead><tbody>'
   +evals.slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(e=>'<tr><td><b>'+esc(e.name)+'</b><div class="muted">'+esc(e.code)+'</div></td>'
     +'<td>'+esc(e.leaderName||e.leaderCode||'—')+'</td><td>'+esc(e.camp)+'</td>'
-    +EVAL_CRITERIA.map(x=>'<td>'+esc(e[x[0]])+'</td>').join('')
+    +'<td>'+evalBreakdown(e)+'</td>'
     +'<td class="eval-avg">'+Number(e.average||0).toFixed(2)+'</td><td>'+esc(e.notes||'—')+'</td></tr>').join('')
   +'</tbody></table></div>';
  return html+'</div>';
+}
+function evalCriteriaEditor(){
+ if(!S.evalCritCommittee)S.evalCritCommittee=COMMITTEES[0];
+ if(!S.evalCritDraft)S.evalCritDraft=evalCriteriaFor(S.evalCritCommittee).slice();
+ const rows=S.evalCritDraft.map((c,i)=>'<div class="btn-row" style="margin-bottom:8px"><input class="eval-crit-input" value="'+esc(c)+'" placeholder="بند التقييم" style="flex:1">'
+  +'<button type="button" class="btn btn-danger btn-sm" style="width:auto" onclick="removeEvalCriterion('+i+')">حذف</button></div>').join('');
+ return '<div class="card"><h3 style="margin-bottom:6px">⭐ بنود التقييم لكل لجنة</h3>'
+  +'<p class="muted" style="margin-bottom:12px">اختار اللجنة وحط بنود تقييمها، وليدر اللجنة هيقيّم أعضاءه بالبنود دي من 1 لـ 5.</p>'
+  +'<div class="field"><label>اللجنة</label><select onchange="S.evalCritCommittee=this.value;S.evalCritDraft=null;renderAdmin()">'
+  +COMMITTEES.map(c=>'<option '+(c===S.evalCritCommittee?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div>'
+  +rows
+  +'<div class="btn-row"><button type="button" class="btn btn-ghost" style="flex:1" onclick="addEvalCriterion()">➕ إضافة بند</button>'
+  +'<button type="button" class="btn" style="flex:1" onclick="saveEvalCriteria(this)">حفظ بنود '+esc(S.evalCritCommittee)+'</button></div></div>';
+}
+function readEvalCritDraft(){return [...document.querySelectorAll('.eval-crit-input')].map(i=>i.value.trim());}
+function addEvalCriterion(){S.evalCritDraft=readEvalCritDraft();S.evalCritDraft.push('');renderAdmin();
+ const inputs=document.querySelectorAll('.eval-crit-input');if(inputs.length)inputs[inputs.length-1].focus();}
+function removeEvalCriterion(i){S.evalCritDraft=readEvalCritDraft();S.evalCritDraft.splice(i,1);renderAdmin();}
+async function saveEvalCriteria(btn){
+ const criteria=readEvalCritDraft().filter(Boolean);
+ if(!criteria.length){toastError('حط بند تقييم واحد على الأقل.');return;}
+ if(new Set(criteria).size!==criteria.length){toastError('فيه بنود مكررة، شيل التكرار الأول.');return;}
+ setBusy(btn,'جاري الحفظ...');toastLoading('جاري حفظ بنود التقييم...');
+ try{const j=await callApi('evalCriteriaSave',{committee:S.evalCritCommittee,criteria});
+  if(!S.evalData.criteriaByCommittee)S.evalData.criteriaByCommittee={};
+  S.evalData.criteriaByCommittee[S.evalCritCommittee]=j.criteria||criteria;
+  S.evalCritDraft=(j.criteria||criteria).slice();renderAdmin();
+  toastOk('تم حفظ بنود تقييم '+S.evalCritCommittee+' ✓');
+ }catch(e){clearBusy(btn);btn.textContent='حفظ بنود '+S.evalCritCommittee;toastError(e.message);}
 }
 function evalSection(){
  if(S.evalLoading&&!S.evalData)return '<div class="card"><div class="loading-box"><span class="spinner"></span>جاري التحميل...</div></div>';
@@ -2660,7 +2707,7 @@ function evalSection(){
   +'<button class="btn" onclick="S.evalError=\'\';loadEval()">حاول تاني</button></div>';
  if(!S.evalData){setTimeout(loadEval,0);
   return '<div class="card"><div class="loading-box"><span class="spinner"></span>جاري التحميل...</div></div>';}
- const d=S.evalData;let html='<div class="msg" id="eval-msg"></div>';
+ const d=S.evalData;let html='<div class="msg" id="eval-msg"></div>';if(S.admin)html+=evalCriteriaEditor();
  const members=d.members||[];
  if(members.length){
   const done=members.filter(m=>myEvalFor(m.code)).length;
