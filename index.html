@@ -2127,7 +2127,7 @@ function orgTabs(active){
  if(canSeeAllowancesReport())extra+='<button class="'+(active==='report'?'active':'')+'" onclick="S.orgView=\'report\';renderOrg()">💰 تقرير البدلات</button>';
  if(canSeeBeneficiaries())extra+='<button class="'+(active==='beneficiaries'?'active':'')+'" onclick="S.orgView=\'beneficiaries\';renderOrg()">🎒 المستفيدين</button>';
  if(canViewInventory())extra+='<button class="'+(active==='inventory'?'active':'')+'" onclick="S.orgView=\'inventory\';renderOrg()">📦 جرد اللجنة</button>';
- if(isLeader())extra+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
+ if(isLeader()||isHrFollower())extra+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
  if(isInfoLeader())extra+='<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button>';
  if(!extra)return '';
  return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">👤 بياناتي</button>'+extra+'</div>';
@@ -2228,7 +2228,7 @@ function renderOrg(){
   app.innerHTML=topbar('📦 جرد اللجنة')+orgTabs('inventory')+inventorySection();
   return;
  }
- if(isLeader()&&S.orgView==='evals'){
+ if((isLeader()||isHrFollower())&&S.orgView==='evals'){
   app.innerHTML=topbar('⭐ تقييمات الكامب')+orgTabs('evals')+evalSection();
   return;
  }
@@ -2617,6 +2617,7 @@ function evalMemberCard(m){
   +(ex?'تحديث التقييم':'حفظ التقييم')+'</button></div></div>';
  return html;
 }
+function isHrFollower(){return !!(S.user&&idApproved()&&S.user.committee==='لجنة HR'&&Array.isArray(S.user.hrFollows)&&S.user.hrFollows.length);}
 function isHrLeader(){return !!(S.user&&idApproved()&&S.user.committee==='لجنة HR'&&/ليدر/.test(S.user.committee_role||''));}
 async function sendEvalTechnical(btn){
  const boxes=[...document.querySelectorAll('.eval-send-tech:checked')];
@@ -2685,7 +2686,8 @@ function evalCriteriaEditor(){
   +COMMITTEES.map(c=>'<option '+(c===S.evalCritCommittee?'selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div>'
   +rows
   +'<div class="btn-row"><button type="button" class="btn btn-ghost" style="flex:1" onclick="addEvalCriterion()">➕ إضافة بند</button>'
-  +'<button type="button" class="btn" style="flex:1" onclick="saveEvalCriteria(this)">حفظ بنود '+esc(S.evalCritCommittee)+'</button></div></div>';
+  +'<button type="button" class="btn" style="flex:1" onclick="saveEvalCriteria(this)">حفظ بنود '+esc(S.evalCritCommittee)+'</button></div>'
+  +evalFollowerEditor()+'</div>';
 }
 function readEvalCritDraft(){return [...document.querySelectorAll('.eval-crit-input')].map(i=>i.value.trim());}
 function addEvalCriterion(){S.evalCritDraft=readEvalCritDraft();S.evalCritDraft.push('');renderAdmin();
@@ -2702,6 +2704,27 @@ async function saveEvalCriteria(btn){
   S.evalCritDraft=(j.criteria||criteria).slice();renderAdmin();
   toastOk('تم حفظ بنود تقييم '+S.evalCritCommittee+' ✓');
  }catch(e){clearBusy(btn);btn.textContent='حفظ بنود '+S.evalCritCommittee;toastError(e.message);}
+}
+function evalFollowerEditor(){
+ const hrMembers=(S.orgs||[]).filter(o=>o.committee==='لجنة HR'&&o.active);
+ const current=(S.evalData&&S.evalData.hrFollowers&&S.evalData.hrFollowers[S.evalCritCommittee])||'';
+ return '<div style="border-top:1px solid var(--border);margin-top:16px;padding-top:14px">'
+  +'<h3 style="margin-bottom:6px">👀 متابع HR للجنة</h3>'
+  +'<p class="muted" style="margin-bottom:12px">اختار عضو من لجنة HR يتابع '+esc(S.evalCritCommittee)+': هيوصله تنبيهات المتأخرين وتقارير تقييمات اللجنة دي بس، وكله في الآخر عند ليدر HR.</p>'
+  +'<div class="field"><label>متابع HR</label><select id="eval-follower">'
+  +'<option value="">من غير متابع</option>'
+  +hrMembers.map(o=>'<option value="'+esc(o.code)+'" '+(o.code===current?'selected':'')+'>'+esc(o.name)+' ('+esc(o.code)+')</option>').join('')
+  +'</select></div>'
+  +'<button type="button" class="btn" onclick="saveEvalFollower(this)">حفظ متابع '+esc(S.evalCritCommittee)+'</button></div>';
+}
+async function saveEvalFollower(btn){
+ const code=document.getElementById('eval-follower').value;
+ setBusy(btn,'جاري الحفظ...');toastLoading('جاري حفظ متابع HR...');
+ try{const j=await callApi('evalFollowerSave',{committee:S.evalCritCommittee,code});
+  if(!S.evalData.hrFollowers)S.evalData.hrFollowers={};
+  S.evalData.hrFollowers[S.evalCritCommittee]=j.code||code;renderAdmin();
+  toastOk('تم حفظ متابع HR لـ'+S.evalCritCommittee+' ✓');
+ }catch(e){clearBusy(btn);btn.textContent='حفظ متابع '+S.evalCritCommittee;toastError(e.message);}
 }
 function evalSection(){
  if(S.evalLoading&&!S.evalData)return '<div class="card"><div class="loading-box"><span class="spinner"></span>جاري التحميل...</div></div>';
