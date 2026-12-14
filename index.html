@@ -1653,7 +1653,7 @@ async function mockApi(action,p){
    const members=db.orgs.filter(o=>o.active&&o.committee===me.committee&&o.code!==me.code).map(memberView);
    return{ok:true,all:isHR,committee:me.committee,members,
     evals:isHR?db.evals:db.evals.filter(e=>e.leaderCode===me.code),
-    hrEvals:canSeeHr?db.evals.filter(e=>e.committee==='لجنة HR'):[],canSeeHr,camps};
+    hrEvals:canSeeHr?db.evals.filter(e=>e.sentTechnical):[],canSeeHr,camps};
   }
   case 'evalSave':{
    if(sess.admin)fail('الأدمن بيشوف التقييمات بس، التقييم من الليدر.');
@@ -1675,6 +1675,12 @@ async function mockApi(action,p){
    if(ex)Object.assign(ex,rec);else db.evals.push(rec);
    mockSave(db);
    return{ok:true,evals:db.evals.filter(e=>e.leaderCode===me.code)};
+  }
+  case 'evalSendTechnical':{
+   const me=myOrg();
+   if(!me||me.idStatus!=='approved'||me.committee!=='لجنة HR'||!/ليدر/.test(me.committee_role||''))fail('إرسال التقييمات للجنة الفنية لليدر HR بس.');
+   (p.items||[]).forEach(it=>{const e=db.evals.find(x=>String(x.camp)===String(it.camp)&&x.code===it.code&&x.leaderCode===it.leaderCode);if(e)e.sentTechnical=true;});
+   mockSave(db);return{ok:true,evals:db.evals};
   }
   case 'idReviewList':case 'idReview':{
    const viewer=myOrg();
@@ -2591,12 +2597,24 @@ function evalMemberCard(m){
   +(ex?'تحديث التقييم':'حفظ التقييم')+'</button></div></div>';
  return html;
 }
+function isHrLeader(){return !!(S.user&&idApproved()&&S.user.committee==='لجنة HR'&&/ليدر/.test(S.user.committee_role||''));}
+async function sendEvalTechnical(btn){
+ const boxes=[...document.querySelectorAll('.eval-send-tech:checked')];
+ if(!boxes.length){toastError('علّم على التقييمات اللي عاوز تبعتها للجنة الفنية الأول.');return;}
+ const items=boxes.map(b=>({camp:b.dataset.camp,code:b.dataset.code,leaderCode:b.dataset.leader}));
+ setBusy(btn,'جاري الإرسال...');toastLoading('جاري الإرسال إلى اللجنة الفنية...');
+ try{const j=await callApi('evalSendTechnical',{items});
+  if(j.evals&&S.evalData)S.evalData.evals=j.evals;
+  renderOrg();toastOk('اتبعتت التقييمات إلى اللجنة الفنية ✓');
+ }catch(e){clearBusy(btn);btn.textContent='📩 إرسال إلى اللجنة الفنية';toastError(e.message);}
+}
 function evalAllSection(){
  const d=S.evalData;let evals=(d.evals||[]).slice();
  if(S.evalCamp)evals=evals.filter(e=>String(e.camp)===String(S.evalCamp));
  let html='<div class="card"><h3 style="margin-bottom:6px">⭐ كل التقييمات'+(S.admin?'':' (ليدر HR)')+'</h3>'
   +'<p class="muted" style="margin-bottom:12px">تقييمات ليدرز اللجان لأعضاء لجانهم، مجمعة باللجنة.</p>'
-  +evalCampSelect(true);
+  +evalCampSelect(true)
+  +(isHrLeader()?'<div class="msg show" style="margin-bottom:12px">📩 علّم على التقييمات اللي عاوز تبعتها، وبعدين دوس إرسال إلى اللجنة الفنية. اللي اتبعت هيظهر لليدر اللجنة الفنية.<div style="margin-top:10px"><button type="button" class="btn" style="width:auto" onclick="sendEvalTechnical(this)">📩 إرسال إلى اللجنة الفنية</button></div></div>':'');
  if(!evals.length)return html+'<div class="empty">مافيش تقييمات لسه'+(S.evalCamp?' في الكامب ده':'')+'.</div></div>';
  const byComm={};evals.forEach(e=>{(byComm[e.committee]=byComm[e.committee]||[]).push(e);});
  const comms=COMMITTEES.filter(c=>byComm[c]).concat(Object.keys(byComm).filter(c=>!COMMITTEES.includes(c)));
@@ -2606,10 +2624,10 @@ function evalAllSection(){
     +avg.toFixed(2)+' / 5</div><div class="muted">'+list.length+' تقييم</div></div>';}).join('')+'</div>';
  comms.forEach(c=>{
   html+='<h3 style="margin:16px 0 10px">'+dot(c)+esc(c)+'</h3>'
-   +'<div class="table-scroll"><table><thead><tr><th>العضو</th><th>الليدر</th><th>كامب</th>'
+   +'<div class="table-scroll"><table><thead><tr>'+(isHrLeader()?'<th>إرسال للفنية</th>':'')+'<th>العضو</th><th>الليدر</th><th>كامب</th>'
    +EVAL_CRITERIA.map(x=>'<th>'+x[1]+'</th>').join('')
    +'<th>المتوسط</th><th>ملاحظات</th></tr></thead><tbody>'
-   +byComm[c].slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(e=>'<tr><td><b>'+esc(e.name)+'</b><div class="muted">'+esc(e.code)+'</div></td>'
+   +byComm[c].slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(e=>'<tr>'+(isHrLeader()?'<td style="text-align:center"><input type="checkbox" class="eval-send-tech" data-camp="'+esc(e.camp)+'" data-code="'+esc(e.code)+'" data-leader="'+esc(e.leaderCode||'')+'" '+(e.sentTechnical?'checked':'')+' style="width:22px;height:22px">'+(e.sentTechnical?'<div class="muted">اتبعت ✓</div>':'')+'</td>':'')+'<td><b>'+esc(e.name)+'</b><div class="muted">'+esc(e.code)+'</div></td>'
      +'<td>'+esc(e.leaderName||e.leaderCode||'—')+'</td><td>'+esc(e.camp)+'</td>'
      +EVAL_CRITERIA.map(x=>'<td>'+esc(e[x[0]])+'</td>').join('')
      +'<td class="eval-avg">'+Number(e.average||0).toFixed(2)+'</td><td>'+esc(e.notes||'—')+'</td></tr>').join('')
@@ -2619,12 +2637,12 @@ function evalAllSection(){
 function evalHrSection(){
  const d=S.evalData;let evals=(d.hrEvals||[]).slice();
  if(S.evalCamp)evals=evals.filter(e=>String(e.camp)===String(S.evalCamp));
- let html='<div class="card"><h3 style="margin-bottom:6px">⭐ تقييمات لجنة HR</h3>'
-  +'<p class="muted" style="margin-bottom:12px">تقييمات أعضاء لجنة HR في الكامب المختار (للعرض بس).</p>';
+ let html='<div class="card"><h3 style="margin-bottom:6px">⭐ التقييمات المرسلة من HR</h3>'
+  +'<p class="muted" style="margin-bottom:12px">التقييمات اللي ليدر HR بعتها للجنة الفنية (للعرض بس).</p>';
  if(!(d.members||[]).length)html+=evalCampSelect(false);
- if(!evals.length)return html+'<div class="empty">مافيش تقييمات للجنة HR لسه'+(S.evalCamp?' في الكامب ده':'')+'.</div></div>';
+ if(!evals.length)return html+'<div class="empty">مافيش تقييمات مبعوتة من HR لسه'+(S.evalCamp?' في الكامب ده':'')+'.</div></div>';
  const avg=evals.reduce((s,e)=>s+Number(e.average||0),0)/evals.length;
- html+='<div class="eval-sum"><div class="info-item"><div class="k">'+dot('لجنة HR')+'متوسط لجنة HR</div>'
+ html+='<div class="eval-sum"><div class="info-item"><div class="k">'+dot('لجنة HR')+'متوسط التقييمات المرسلة</div>'
   +'<div class="v eval-avg">'+avg.toFixed(2)+' / 5</div><div class="muted">'+evals.length+' تقييم</div></div></div>'
   +'<div class="table-scroll"><table><thead><tr><th>العضو</th><th>الليدر</th><th>كامب</th>'
   +EVAL_CRITERIA.map(x=>'<th>'+x[1]+'</th>').join('')
