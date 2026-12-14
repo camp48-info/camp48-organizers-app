@@ -2739,7 +2739,7 @@ function evalSection(){
   const done=members.filter(m=>myEvalFor(m.code)).length;
   html+='<div class="card"><h3 style="margin-bottom:6px">⭐ تقييمات الكامب — '+esc(d.committee||(S.user&&S.user.committee)||'')+'</h3>'
    +'<p class="muted" style="margin-bottom:12px">قيّم أعضاء لجنتك اللي نزلوا الكامب المختار بس (كل بند من 1 لـ 5)، والتقييم هيوصل لليدر الـ HR.</p>'
-   +(d.evalDeadline?'<div class="msg show'+(d.evalOverdue&&d.evalOverdue.length?' msg-error':'')+'" style="margin-bottom:12px">⏰ آخر معاد للتقييم: الخميس '+esc(d.evalDeadline)+(d.evalOverdue&&d.evalOverdue.length?' — المعاد عدّى وتسجيل حضورك في الكامب اللي بعده مقفول لحد ما تخلّص التقييم.':' — لو ما خلّصتش قبلها هيتقفل تسجيل حضورك في الكامب اللي بعده.')+'</div>':'')
+   +(d.evalDeadline?'<div class="msg show'+(d.evalOverdue&&d.evalOverdue.length?' msg-error':'')+'" style="margin-bottom:12px">⏰ آخر معاد للتقييم: الخميس '+esc(d.evalDeadline.deadline||d.evalDeadline)+(d.evalOverdue&&d.evalOverdue.length?' — المعاد عدّى وتسجيل حضورك في الكامب اللي بعده مقفول لحد ما تخلّص التقييم.':' — لو ما خلّصتش قبلها هيتقفل تسجيل حضورك في الكامب اللي بعده.')+'</div>':'')
    +evalCampSelect(false)
    +'<div class="total-line" style="margin-bottom:6px">قيّمت '+done+' من '+members.length+'</div>'
    +'<div class="eval-progress"><div style="width:'+(members.length?Math.round(done/members.length*100):0)+'%"></div></div>'
