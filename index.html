@@ -458,13 +458,14 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
   #print-area .p-total{margin-top:8px;font-weight:800;font-size:15px;page-break-inside:avoid;break-inside:avoid;page-break-before:avoid;break-before:avoid}
 
   #print-area .id-camp-title{font-size:16px;font-weight:900;margin:8px 0 6px;color:#14532d}
-  #print-area .id-card-block{border:1.5px solid #999;border-radius:8px;padding:7px 10px;margin:0 0 8px;height:76mm;box-sizing:border-box;page-break-inside:avoid;overflow:hidden}
-  #print-area .id-card-info{font-size:13px;line-height:1.55;margin-bottom:5px}
+  #print-area .id-cards-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4mm}
+  #print-area .id-card-block{border:1.5px solid #999;border-radius:6px;padding:3px 4px;box-sizing:border-box;page-break-inside:avoid;overflow:hidden}
+  #print-area .id-card-info{font-size:11px;line-height:1.2;margin-bottom:2px;text-align:center}
   #print-area .id-card-info b{font-size:15px}
-  #print-area .id-card-imgs{display:flex;gap:10px}
-  #print-area .id-card-img{flex:1;text-align:center;font-size:12px;font-weight:800}
-  #print-area .id-card-img img{width:100%;height:53mm;object-fit:contain;border:1px solid #ccc;background:#fff}
-  #print-area .id-card-missing{height:53mm;border:1.5px dashed #bbb;display:flex;align-items:center;justify-content:center;color:#777;font-size:16px;background:#fafafa}
+  #print-area .id-card-imgs{display:flex;flex-direction:column;gap:3px}
+  #print-area .id-card-img{text-align:center;font-size:9px;font-weight:800;line-height:1.2}
+  #print-area .id-card-img img{width:100%;height:31mm;object-fit:contain;border:1px solid #ccc;background:#fff}
+  #print-area .id-card-missing{height:31mm;font-size:11px;border:1.5px dashed #bbb;display:flex;align-items:center;justify-content:center;color:#777;font-size:16px;background:#fafafa}
   #print-area .id-page-break{page-break-after:always;height:0}
   #print-area .id-camp-break{page-break-before:always}
 }
@@ -1375,18 +1376,20 @@ function buildIdCardsPrintHtml(rows){
   +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
   +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
   +'<div class="p-total" style="margin:0 0 6px">إجمالي المنظمين: '+rows.length+'</div>';
- let camp=null,inCamp=0;
+ let camp=null,inCamp=0,gridOpen=false;
  rows.forEach((r,i)=>{
   if(multi&&r.camp_no!==camp){
-   if(camp!==null)html+='<div class="id-camp-break"></div>';
+   if(gridOpen){html+='</div>';gridOpen=false;} if(camp!==null)html+='<div class="id-camp-break"></div>';
    camp=r.camp_no;inCamp=0;
    html+='<div class="id-camp-title">كامب '+esc(camp)+' — '+rows.filter(x=>x.camp_no===camp).length+' منظّم</div>';
   }
-  html+='<div class="id-card-block"><div class="id-card-info"><b>'+(i+1)+'. '+esc(r.name)+'</b></div>'
+  if(inCamp%10===0){html+='<div class="id-cards-grid">';gridOpen=true;}
+  html+='<div class="id-card-block"><div class="id-card-info"><b>'+(i+1)+'</b></div>'
    +'<div class="id-card-imgs">'+idCardImgHtml(r.front,'وش البطاقة')+idCardImgHtml(r.back,'ضهر البطاقة')+'</div></div>';
   inCamp++;
-  if(inCamp%2===0&&i<rows.length-1&&(!multi||rows[i+1].camp_no===camp))html+='<div class="id-page-break"></div>';
+  if(inCamp%10===0){html+='</div>';gridOpen=false;if(i<rows.length-1&&(!multi||rows[i+1].camp_no===camp))html+='<div class="id-page-break"></div>';}
  });
+ if(gridOpen)html+='</div>';
  return html;
 }
 function buildIdCardsExcelSheets(rows){
