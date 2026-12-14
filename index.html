@@ -2251,7 +2251,9 @@ function renderOrg(){
  +'<div class="msg" id="id-msg"></div><div class="id-grid">'+idBox('front','وش البطاقة',u.front_file)+idBox('back','ضهر البطاقة',u.back_file)+'</div></div>';
  if(idApproved(u)){
  html+='<div class="card"><h3 style="margin-bottom:12px">حضور كامب 🏕️</h3><div class="msg" id="att-msg"></div>';
+ if(u.evalOverdue&&u.evalOverdue.length)html+='<div class="msg show msg-error" style="margin-bottom:12px">🔒 تسجيل حضورك مقفول عشان لسه ما قيّمتش أعضاء لجنتك اللي نزلوا كامب '+esc(u.evalOverdue[0].camp)+'، وآخر معاد كان الخميس '+esc(u.evalOverdue[0].deadline)+'. خلّص التقييم من تاب ⭐ تقييمات الكامب وهيتفتح التسجيل على طول.</div>';
  if(!S.camps.length)html+='<div class="empty">مافيش كامبات مفتوحة للتسجيل دلوقتي.<br>أول ما الأدمن يفتح كامب هيظهر هنا.</div>';
+ else if(u.evalOverdue&&u.evalOverdue.length)html+='<div class="empty">خلّص تقييمات الكامب اللي فات الأول عشان تسجل في الكامب اللي بعده.</div>';
  else if(!open.length)html+='<div class="empty">انت مسجّل في كل الكامبات المفتوحة ✓</div>';
  else{
   html+='<form onsubmit="return submitAtt(event)"><div class="field"><label>رقم الكامب</label><select id="att-camp" required>'
@@ -2708,18 +2710,24 @@ function evalSection(){
  if(!S.evalData){setTimeout(loadEval,0);
   return '<div class="card"><div class="loading-box"><span class="spinner"></span>جاري التحميل...</div></div>';}
  const d=S.evalData;let html='<div class="msg" id="eval-msg"></div>';if(S.admin)html+=evalCriteriaEditor();
- const members=d.members||[];
+ const allMembers=d.members||[];
+ const members=allMembers.filter(m=>!Array.isArray(m.attendedCamps)||m.attendedCamps.map(String).includes(String(S.evalCamp)));
  if(members.length){
   const done=members.filter(m=>myEvalFor(m.code)).length;
   html+='<div class="card"><h3 style="margin-bottom:6px">⭐ تقييمات الكامب — '+esc(d.committee||(S.user&&S.user.committee)||'')+'</h3>'
-   +'<p class="muted" style="margin-bottom:12px">قيّم أعضاء لجنتك في الكامب المختار (كل معيار من 1 لـ 5)، والتقييم هيوصل لليدر الـ HR.</p>'
+   +'<p class="muted" style="margin-bottom:12px">قيّم أعضاء لجنتك اللي نزلوا الكامب المختار بس (كل بند من 1 لـ 5)، والتقييم هيوصل لليدر الـ HR.</p>'
+   +(d.evalDeadline?'<div class="msg show'+(d.evalOverdue&&d.evalOverdue.length?' msg-error':'')+'" style="margin-bottom:12px">⏰ آخر معاد للتقييم: الخميس '+esc(d.evalDeadline)+(d.evalOverdue&&d.evalOverdue.length?' — المعاد عدّى وتسجيل حضورك في الكامب اللي بعده مقفول لحد ما تخلّص التقييم.':' — لو ما خلّصتش قبلها هيتقفل تسجيل حضورك في الكامب اللي بعده.')+'</div>':'')
    +evalCampSelect(false)
    +'<div class="total-line" style="margin-bottom:6px">قيّمت '+done+' من '+members.length+'</div>'
    +'<div class="eval-progress"><div style="width:'+(members.length?Math.round(done/members.length*100):0)+'%"></div></div>'
    +members.map(evalMemberCard).join('')+'</div>';
  }
  if(d.canSeeHr||(d.hrEvals&&d.hrEvals.length))html+=evalHrSection();
+ if(d.lateEvaluations&&d.lateEvaluations.length)html+='<div class="card"><h3 style="margin-bottom:6px">⏰ تقييمات متأخرة</h3>'
+  +d.lateEvaluations.map(x=>'<div class="list-item"><b>'+esc(x.leaderName||x.leaderCode)+'</b> — '+esc(x.committee)
+   +'<div class="muted">كامب '+esc(x.camp)+' · آخر معاد كان الخميس '+esc(x.deadline)+'<br>لسه ما قيّمش: '+esc((x.missing||[]).join('، '))+'</div></div>').join('')+'</div>';
  if(d.all)html+=evalAllSection();
+ else if(!members.length&&allMembers.length&&!S.admin)html+='<div class="card"><div class="empty">مافيش أعضاء من لجنتك نزلوا الكامب ده، فمافيش تقييم مطلوب.</div></div>';
  else if(!members.length&&!d.canSeeHr&&!(d.hrEvals&&d.hrEvals.length))html+='<div class="card"><div class="empty">مافيش أعضاء في لجنتك لسه عشان تقيّمهم.</div></div>';
  return html;
 }
