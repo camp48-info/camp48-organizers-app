@@ -791,7 +791,8 @@ async function callApi(action,payload){
   case 'beneficiariesList':{const j=await rawLive('beneficiariesList');
    return{ok:true,beneficiaries:(j.beneficiaries||[]).map(normBeneficiary)};}
   case 'beneficiaryRegisterOrg':return rawLive('beneficiaryRegisterOrg',Object.assign({},payload));
-  case 'aBeneficiaryDel':return rawLive('aBeneficiaryDel',{row:payload.row});
+  case 'aBeneficiaryDel':return rawLive('aBeneficiaryDel',{row:payload.row,confirmCode:payload.confirmCode});
+  case 'requestDeleteCode':return rawLive('requestDeleteCode',payload);
   case 'setBeneficiaryDeletePerm':{const j=await rawLive('setBeneficiaryDeletePerm',{code:payload.code,allowed:!!payload.allowed});
    return Object.assign({},j,{orgs:(j.orgs||[]).map(normOrg)});}
   case 'inventoryList':{const j=await rawLive('inventoryList');return normInventoryList(j);}
@@ -838,7 +839,7 @@ async function callApi(action,payload){
    const j=await rawLive('aOrgUpd',{org:orgReq(merged,code,active)});
    return{ok:true,orgs:(j.orgs||[]).map(normOrg)};
   }
-  case 'aOrgDel':{const code=payload.code||codeForId(payload.id);const j=await rawLive('aOrgDel',{code});return{ok:true,orgs:(j.orgs||[]).map(normOrg)};}
+  case 'aOrgDel':{const code=payload.code||codeForId(payload.id);const j=await rawLive('aOrgDel',{code,confirmCode:payload.confirmCode});return{ok:true,orgs:(j.orgs||[]).map(normOrg)};}
   case 'aOrgReset':{
    const code=codeForId(payload.id);
    const j=await rawLive('aOrgReset',{code,tempPassword:String(payload.temp_password||'').trim()});
@@ -867,9 +868,9 @@ async function callApi(action,payload){
    const j=await rawLive('aCampUpd',req);
    return{ok:true,camps:(j.camps||[]).map(normCamp)};
   }
-  case 'aCampDel':{const j=await rawLive('aCampDel',{no:String(payload.no||payload.number||payload.id||'')});
+  case 'aCampDel':{const j=await rawLive('aCampDel',{no:String(payload.no||payload.number||payload.id||''),confirmCode:payload.confirmCode});
    return{ok:true,camps:(j.camps||[]).map(normCamp)};}
-  case 'aAttDel':return rawLive('aAttDel',{row:payload.id});
+  case 'aAttDel':return rawLive('aAttDel',{row:payload.id,confirmCode:payload.confirmCode});
   case 'aSettings':return rawLive('aSettings',{branches:payload.branches||[]});
   case 'aTest':return rawLive('aTest');
   case 'evalList':{const j=await rawLive('evalList');
@@ -1755,6 +1756,7 @@ async function mockApi(action,p){
    target.canDeleteBeneficiaries=!!p.allowed;mockSave(db);
    return{ok:true,code:target.code,allowed:target.canDeleteBeneficiaries,orgs:db.orgs.map(mockOrgView)};
   }
+  case 'requestDeleteCode':return{ok:true,emailHint:'(تجريبي)'};
   case 'aBeneficiaryDel':{
    const viewer=myOrg();
    if(!sess.admin&&!(viewer&&viewer.idStatus==='approved'&&((viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||''))||viewer.canDeleteBeneficiaries)))
@@ -3015,11 +3017,19 @@ function beneficiariesSection(){
   +'</div>').join('');
  return html+'</div>';
 }
+
+async function askDeleteCode(kind,target,label){
+ toastLoading('جاري إرسال كود التأكيد على الإيميل...');
+ const j=await callApi('requestDeleteCode',{kind,target:String(target),label:label||''});
+ const hint=j&&j.emailHint?(' على '+j.emailHint):'';
+ const code=prompt('اتبعت كود تأكيد'+hint+'\nاكتب الكود عشان الحذف يتم:');
+ if(!code)return null;
+ return code.trim();
+}
 async function delBeneficiary(row,btn){
  const b=(S.beneficiaries||[]).find(x=>String(x.row)===String(row));
  if(!confirm('تحذف المستفيد '+(b?b.name:'')+' نهائياً؟ الحذف ده مش هيترجع.'))return;
- setBusy(btn,'جاري الحذف...');toastLoading('جاري الحذف...');
- try{await callApi('aBeneficiaryDel',{row});
+ setBusy(btn,'جاري الحذف...');toastLoading('جاري الحذف...');try{await callApi('aBeneficiaryDel',{row});
   S.beneficiaries=(S.beneficiaries||[]).filter(x=>String(x.row)!==String(row));
   if(S.admin)renderAdmin();else renderOrg();
   showMsg('ben-admin-msg','تم حذف المستفيد ✓',true);toastOk('تم الحذف ✓');
@@ -3425,7 +3435,7 @@ async function submitResetPw(e){
  }
  return false;
 }
-async function delOrg(id){const o=S.orgs.find(x=>x.id===id);if(!o)return;if(!confirm('تحذف '+o.name+' نهائياً؟\nهيتمسح المنظّم نهائياً ومش هيقدر يدخل تاني.\nسجلات بدلاته وتقييماته القديمة هتفضل موجودة في الشيت.'))return;toastLoading('جاري الحذف...');try{const j=await post('/api/a/org/del',{id,code:o.code});if(j.orgs)S.orgs=j.orgs;else S.orgs=S.orgs.filter(x=>x.id!==id);saveCache();renderAdmin();showMsg('org-msg','تم حذف '+o.name+' نهائياً ✓',true);toastOk('تم الحذف ✓');}catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
+async function delOrg(id){const o=S.orgs.find(x=>x.id===id);if(!o)return;if(!confirm('تحذف '+o.name+' نهائياً؟\nهيتمسح المنظّم نهائياً ومش هيقدر يدخل تاني.\nسجلات بدلاته وتقييماته القديمة هتفضل موجودة في الشيت.'))return;try{const confirmCode=await askDeleteCode('organizer',o.code,o.name);if(!confirmCode)return;toastLoading('جاري الحذف...');const j=await post('/api/a/org/del',{id,code:o.code,confirmCode});if(j.orgs)S.orgs=j.orgs;else S.orgs=S.orgs.filter(x=>x.id!==id);saveCache();renderAdmin();showMsg('org-msg','تم حذف '+o.name+' نهائياً ✓',true);toastOk('تم الحذف ✓');}catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
 function renderCampsContext(){if(S.admin)renderAdmin();else renderOrg();}
 let infoCampsLoading=false,infoCampsError='',infoCampsLoaded=false;
 async function loadInfoCamps(){
@@ -3506,8 +3516,7 @@ async function toggleCamp(id,active,btn){const c=S.allCamps.find(x=>String(x.id)
 async function delCamp(no,btn){
  if(!S.admin)return;
  if(!confirm('تحذف كامب '+no+' نهائياً؟\nالحذف ده مش هيترجع، والكامب هيتشال من القائمة ومحدش هيقدر يسجّل فيه.'))return;
- setBusy(btn,'جاري الحذف...');toastLoading('جاري حذف الكامب...');
- try{const j=await post('/api/a/camp/del',{no:String(no)});
+ setBusy(btn,'جاري الحذف...');try{const confirmCode=await askDeleteCode('camp',no,'كامب '+no);if(!confirmCode){clearBusy(btn);return;}toastLoading('جاري حذف الكامب...');const j=await post('/api/a/camp/del',{no:String(no),confirmCode});
   if(j.camps)S.allCamps=j.camps;else S.allCamps=S.allCamps.filter(c=>String(c.number)!==String(no));
   if(S.editingCamp&&String(S.editingCamp.number)===String(no))S.editingCamp=null;
   saveCache();renderCampsContext();showMsg('camp-msg','تم حذف كامب '+no+' نهائياً ✓',true);toastOk('تم حذف الكامب ✓');}
