@@ -2304,7 +2304,14 @@ function renderOrg(){
  +'<div class="profile-body"><div class="info-grid">'
  +info('اللجنة',u.committee)+info('الدور',u.committee_role)+info('الرقم القومي',u.nat_id)+info('رقم التليفون',u.phone)+info('الإيميل الإلكتروني',u.email||'مش مسجل — اطلب من الأدمن يضيفه')
  +'</div></div></div>';
- html+='<div class="card" id="id-upload-card"><h3 style="margin-bottom:6px">صورة البطاقة الشخصية</h3><p class="muted" style="margin-bottom:14px">ارفع صورة البطاقة وش وضهر مرة واحدة، ولجنة المعلومات هتراجعها وتعتمدها، وبعدها تقدر تسجل في أي كامب من غير اعتماد كل مرة.</p>'
+ html+='<div class="card"><h3 style="margin-bottom:6px">تغيير الباسورد</h3><p class="muted" style="margin-bottom:14px">غيّر باسوردك في أي وقت. لو نسيته كلّم الأدمن يعملك باسورد مؤقت جديد.</p>'
+ +'<div class="msg" id="my-pw-msg"></div><form onsubmit="return doChangePassword(event,false)">'
+ +pwField('my-current','الباسورد الحالي','current-password','الباسورد الحالي')
+ +pwField('my-new','الباسورد الجديد','new-password','4 على الأقل')
+ +pwField('my-confirm','تأكيد الباسورد الجديد','new-password','اكتبه تاني')
+ +'<button class="btn" id="my-pw-btn">حفظ الباسورد الجديد</button></form></div>';
+
+ if(!idApproved(u))html+='<div class="card" id="id-upload-card"><h3 style="margin-bottom:6px">صورة البطاقة الشخصية</h3><p class="muted" style="margin-bottom:14px">ارفع صورة البطاقة وش وضهر مرة واحدة، ولجنة المعلومات هتراجعها وتعتمدها، وبعدها تقدر تسجل في أي كامب من غير اعتماد كل مرة.</p>'
  +idStatusBanner(u)
  +'<div class="msg" id="id-msg"></div><div class="id-grid">'+idBox('front','وش البطاقة',u.front_file)+idBox('back','ضهر البطاقة',u.back_file)+'</div></div>';
  if(idApproved(u)){
@@ -2330,12 +2337,6 @@ function renderOrg(){
   +'<div class="muted">الفرع: '+esc(a.branch)+' · اتسجل: '+esc(String(a.created||'').slice(0,10))+'</div></div>').join('');
  html+='</div>';
  }
- html+='<div class="card"><h3 style="margin-bottom:6px">تغيير الباسورد</h3><p class="muted" style="margin-bottom:14px">غيّر باسوردك في أي وقت. لو نسيته كلّم الأدمن يعملك باسورد مؤقت جديد.</p>'
- +'<div class="msg" id="my-pw-msg"></div><form onsubmit="return doChangePassword(event,false)">'
- +pwField('my-current','الباسورد الحالي','current-password','الباسورد الحالي')
- +pwField('my-new','الباسورد الجديد','new-password','4 على الأقل')
- +pwField('my-confirm','تأكيد الباسورد الجديد','new-password','اكتبه تاني')
- +'<button class="btn" id="my-pw-btn">حفظ الباسورد الجديد</button></form></div>';
  app.innerHTML=html;
 }
 function campTitle(c){const t='كامب '+c.number;const l=String(c.label||'').trim();return (!l||l===t||l===String(c.number))?t:(l.startsWith(t)?l:t+' — '+l);}
