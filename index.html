@@ -2304,12 +2304,12 @@ function renderOrg(){
  +'<div class="profile-body"><div class="info-grid">'
  +info('اللجنة',u.committee)+info('الدور',u.committee_role)+info('الرقم القومي',u.nat_id)+info('رقم التليفون',u.phone)+info('الإيميل الإلكتروني',u.email||'مش مسجل — اطلب من الأدمن يضيفه')
  +'</div></div></div>';
- html+='<div class="card"><h3 style="margin-bottom:6px">تغيير الباسورد</h3><p class="muted" style="margin-bottom:14px">غيّر باسوردك في أي وقت. لو نسيته كلّم الأدمن يعملك باسورد مؤقت جديد.</p>'
+ html+='<div class="card" style="padding:12px 16px"><button type="button" class="btn btn-ghost" style="width:100%" onclick="var b=document.getElementById(\'pw-box\');b.style.display=b.style.display===\'none\'?\'block\':\'none\'">🔑 تغيير الباسورد</button><div id="pw-box" style="display:none;margin-top:14px"><p class="muted" style="margin-bottom:14px">غيّر باسوردك في أي وقت. لو نسيته كلّم الأدمن يعملك باسورد مؤقت جديد.</p>'
  +'<div class="msg" id="my-pw-msg"></div><form onsubmit="return doChangePassword(event,false)">'
  +pwField('my-current','الباسورد الحالي','current-password','الباسورد الحالي')
  +pwField('my-new','الباسورد الجديد','new-password','4 على الأقل')
  +pwField('my-confirm','تأكيد الباسورد الجديد','new-password','اكتبه تاني')
- +'<button class="btn" id="my-pw-btn">حفظ الباسورد الجديد</button></form></div>';
+ +'<button class="btn" id="my-pw-btn">حفظ الباسورد الجديد</button></form></div></div>';
 
  if(!idApproved(u))html+='<div class="card" id="id-upload-card"><h3 style="margin-bottom:6px">صورة البطاقة الشخصية</h3><p class="muted" style="margin-bottom:14px">ارفع صورة البطاقة وش وضهر مرة واحدة، ولجنة المعلومات هتراجعها وتعتمدها، وبعدها تقدر تسجل في أي كامب من غير اعتماد كل مرة.</p>'
  +idStatusBanner(u)
