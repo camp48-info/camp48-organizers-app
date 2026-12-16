@@ -773,6 +773,7 @@ async function callApi(action,payload){
   case 'beneficiaryRegister':return rawLive('beneficiaryRegister',Object.assign({},payload,{token:payload.token}));
   case 'beneficiariesList':{const j=await rawLive('beneficiariesList');
    return{ok:true,beneficiaries:(j.beneficiaries||[]).map(normBeneficiary)};}
+  case 'beneficiaryRegisterOrg':return rawLive('beneficiaryRegisterOrg',Object.assign({},payload));
   case 'aBeneficiaryDel':return rawLive('aBeneficiaryDel',{row:payload.row});
   case 'setBeneficiaryDeletePerm':{const j=await rawLive('setBeneficiaryDeletePerm',{code:payload.code,allowed:!!payload.allowed});
    return Object.assign({},j,{orgs:(j.orgs||[]).map(normOrg)});}
@@ -1710,6 +1711,17 @@ async function mockApi(action,p){
     pending:db.orgs.filter(o=>o.active&&o.idStatus==='pending').map(view),
     approved:db.orgs.filter(o=>o.active&&o.idStatus==='approved').map(view),
     rejected:db.orgs.filter(o=>o.active&&o.idStatus==='rejected').map(view)};
+  }
+  case 'beneficiaryRegisterOrg':{
+   const viewer=myOrg();
+   if(!sess.admin&&!canSeeAllowancesReport(viewer))
+    fail('تسجيل مستفيد متاح للجنة المعلومات وليدر اللجنة الفنية بس.');
+   const ex=(db.beneficiaries||[]).find(x=>String(x.camp)===String(p.camp)&&String(x.idNumber)===String(p.idNumber));
+   const rec={row:ex?ex.row:Date.now(),camp:String(p.camp),idNumber:String(p.idNumber),name:p.name,
+    phone:normPhone(p.phone),branch:p.branch,allowances:Number(p.allowances),notes:p.notes||'',
+    companions:p.companions||[],at:'دلوقتي'};
+   if(ex)Object.assign(ex,rec);else db.beneficiaries.push(rec);
+   mockSave(db);return{ok:true,updated:!!ex};
   }
   case 'beneficiariesList':{
    const viewer=myOrg();
@@ -2907,6 +2919,48 @@ function filteredBeneficiaries(){
   (!f||String(b.camp)===f)&&(!q||(b.name+' '+b.idNumber+' '+b.phone+' '+b.branch+' '+(b.companions||[]).join(' '))
    .toLowerCase().includes(q))));
 }
+function proxyBenSection(){
+ const camps=beneficiaryCampOptions();
+ return '<div class="card"><h3 style="margin-bottom:6px">➕ تسجيل مستفيد</h3>'
+ +'<p class="muted" style="margin-bottom:12px">سجّل مستفيد بنفسك من هنا من غير باسورد المستفيدين، وهيظهر في كشف التسكين وبدلات الفروع.</p>'
+ +'<div class="msg" id="proxy-ben-msg"></div><form onsubmit="return submitProxyBen(event)">'
+ +'<div class="field"><label>الكامب</label><select id="pben-camp" required>'
+ +camps.map(c=>'<option value="'+esc(c.number)+'" '+(String(c.number)===String(S.benCamp)?'selected':'')+'>'+esc(campTitle(c))+'</option>').join('')+'</select></div>'
+ +'<div class="field"><label>رقم ID</label><input id="pben-id" required autocomplete="off" placeholder="رقم ID"></div>'
+ +'<div class="field"><label>الاسم رباعي من واقع بطاقة الرقم القومي</label><input id="pben-name" required autocomplete="off" placeholder="الاسم رباعي"></div>'
+ +'<div class="field"><label>رقم التليفون</label><input id="pben-phone" required inputmode="tel" placeholder="01xxxxxxxxx"></div>'
+ +'<div class="field"><label>الفرع</label><input id="pben-branch" required list="pben-branch-list" autocomplete="off" placeholder="مثال: سوهاج">'
+ +'<datalist id="pben-branch-list">'+branchSuggestions().map(b=>'<option value="'+esc(b)+'"></option>').join('')+'</datalist></div>'
+ +'<div class="field"><label>البدلات (جنيه)</label><input id="pben-allow" required inputmode="decimal" placeholder="مثال: 500"></div>'
+ +'<div class="field"><label>ملاحظات</label><textarea id="pben-notes" rows="2" placeholder="أي ملاحظات للتسكين أو غيره"></textarea></div>'
+ +'<div class="field"><label>أسماء المرافقين</label><div id="pben-companions">'+companionRow('')+'</div>'
+ +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="addProxyCompanion()">➕ إضافة مرافق</button></div>'
+ +'<button class="btn" id="pben-btn">تسجيل المستفيد</button></form></div>';
+}
+function addProxyCompanion(){const box=document.getElementById('pben-companions');
+ const d=document.createElement('div');d.innerHTML=companionRow('');box.appendChild(d.firstChild);
+ const inputs=box.querySelectorAll('.ben-companion');inputs[inputs.length-1].focus();}
+async function submitProxyBen(e){e.preventDefault();
+ const camp=val('pben-camp'),idNumber=val('pben-id').trim(),name=val('pben-name').trim();
+ const phone=normPhone(val('pben-phone')),branch=val('pben-branch').trim();
+ const allowances=Number(val('pben-allow').replace(/,/g,''));
+ const fail=m=>{showMsg('proxy-ben-msg',m);toastError(m);return false;};
+ if(!camp)return fail('اختار الكامب.');
+ if(!idNumber)return fail('اكتب رقم ID.');
+ if(name.split(/\s+/).filter(Boolean).length<4)return fail('اكتب الاسم رباعي من واقع بطاقة الرقم القومي.');
+ if(!/^01\d{9}$/.test(phone))return fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
+ if(!branch)return fail('اكتب الفرع.');
+ if(isNaN(allowances)||allowances<0)return fail('اكتب مبلغ البدلات صح.');
+ const companions=[...document.querySelectorAll('#pben-companions .ben-companion')].map(i=>i.value.trim()).filter(Boolean);
+ const btn=document.getElementById('pben-btn');setBusy(btn,'جاري التسجيل...');toastLoading('جاري تسجيل المستفيد...');
+ try{const j=await callApi('beneficiaryRegisterOrg',{camp,idNumber,name,phone,branch,allowances,
+   notes:val('pben-notes').trim(),companions});
+  S.benCamp=String(camp);S.beneficiaries=null;await loadBeneficiaries();
+  toastOk('تم تسجيل المستفيد ✓');
+  showMsg('proxy-ben-msg','تم تسجيل '+name+' في كامب '+camp+(j&&j.updated?' (اتحدّث تسجيله اللي كان موجود)':'')+' ✓',true);
+ }catch(err){clearBusy(btn);showMsg('proxy-ben-msg',err.message);toastError(err.message);}
+ return false;
+}
 function beneficiariesSection(){
  if(S.benLoading&&!S.beneficiaries)
   return '<div class="card"><div class="loading-box"><span class="spinner"></span>جاري تحميل المستفيدين...</div></div>';
@@ -2919,7 +2973,7 @@ function beneficiariesSection(){
  const list=filteredBeneficiaries();
  const total=benAllowancesTotal(list);
  const prOnly=isPRHousingOnly();
- let html=(prOnly?'':benDeletePermSection())+'<div class="card"><h3 style="margin-bottom:6px">🎒 المستفيدين</h3>'
+ let html=(prOnly?'':benDeletePermSection()+proxyBenSection())+'<div class="card"><h3 style="margin-bottom:6px">🎒 المستفيدين</h3>'
   +'<p class="muted" style="margin-bottom:12px">'+(prOnly?'كشف التسكين جدول واحد وكل واحد قدامه فرعه. اختار كل الكامبات أو كامب محدد.':'كشف التسكين جدول واحد وكل واحد قدامه فرعه، وتقرير بدلات الفروع كل فرع في صفحة لوحده.')+'</p>'
   +'<div class="msg" id="ben-admin-msg"></div>'
   +'<div class="field"><label>الكامب</label><select onchange="S.benCamp=this.value;'+(S.admin?'renderAdmin()':'renderOrg()')+'">'
