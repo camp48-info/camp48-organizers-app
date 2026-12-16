@@ -568,8 +568,25 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 .photo-overlay .photo-close{position:absolute;top:14px;inset-inline-end:14px;width:44px;height:44px;border-radius:50%;border:0;background:#fff;color:#222;font-size:22px;cursor:pointer}
 .photo-overlay .photo-error{color:#b00020;padding:24px;text-align:center;font-weight:600}
 @media print{.photo-overlay{display:none!important}}
+
+#splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:linear-gradient(180deg,#600e1e,#320814);transition:opacity .45s ease}
+#splash.hide{opacity:0;pointer-events:none}
+#splash .splash-ring{position:relative;width:216px;height:216px;display:flex;align-items:center;justify-content:center}
+#splash .splash-ring::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,transparent 0 12%,#ffcd6e 38%,#f0a04b 72%,transparent 92%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));animation:splash-spin 1.15s linear infinite}
+#splash .splash-logo{width:176px;height:176px;border-radius:50%;background:#fffdf8 var(--a3meda-logo-image) center/82% no-repeat;box-shadow:0 18px 45px rgba(0,0,0,.35)}
+#splash .splash-title{color:#fff;font-size:30px;font-weight:800}
+#splash .splash-sub{color:#f0d7be;font-size:17px;margin-top:-10px}
+#splash .splash-dots{display:flex;gap:8px}
+#splash .splash-dots span{width:9px;height:9px;border-radius:50%;background:#ffbe3c;animation:splash-pulse 1s ease-in-out infinite}
+#splash .splash-dots span:nth-child(2){animation-delay:.18s}
+#splash .splash-dots span:nth-child(3){animation-delay:.36s}
+@keyframes splash-spin{to{transform:rotate(360deg)}}
+@keyframes splash-pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
+@media print{#splash{display:none!important}}
 </style></head>
 <body>
+<div id="splash" aria-label="جاري التحميل"><div class="splash-ring"><div class="splash-logo"></div></div><div class="splash-title">كامب 48 محافظات</div><div class="splash-sub">جاري التحميل</div><div class="splash-dots"><span></span><span></span><span></span></div></div>
+<script>(function(){var t=Date.now();function hide(){var el=document.getElementById('splash');if(!el)return;var wait=Math.max(0,1100-(Date.now()-t));setTimeout(function(){el.classList.add('hide');setTimeout(function(){el.remove()},500)},wait)}if(document.readyState==='complete')hide();else window.addEventListener('load',hide);setTimeout(hide,6000)})();</script>
 <header class="app-header">
   <div class="resala-logo" aria-label="RESALA"><span class="l-r">R</span><span class="l-e">E</span><span class="l-s">S</span><span class="l-a1">A</span><span class="l-l">L</span><span class="l-a2">A</span></div>
   <div class="slogan">شكراً رسالة ... غيرتي حياتي !!</div>
