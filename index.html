@@ -1717,11 +1717,12 @@ async function mockApi(action,p){
    if(!sess.admin&&!canSeeAllowancesReport(viewer))
     fail('تسجيل مستفيد متاح للجنة المعلومات وليدر اللجنة الفنية بس.');
    const ex=(db.beneficiaries||[]).find(x=>String(x.camp)===String(p.camp)&&String(x.idNumber)===String(p.idNumber));
-   const rec={row:ex?ex.row:Date.now(),camp:String(p.camp),idNumber:String(p.idNumber),name:p.name,
+   if(ex)fail('المستفيد ده مسجّل قبل كده في الكامب ده بنفس رقم ID، ومش هيتسجل تاني.');
+   const rec={row:Date.now(),camp:String(p.camp),idNumber:String(p.idNumber),name:p.name,
     phone:normPhone(p.phone),branch:p.branch,allowances:Number(p.allowances),notes:p.notes||'',
     companions:p.companions||[],at:'دلوقتي'};
-   if(ex)Object.assign(ex,rec);else db.beneficiaries.push(rec);
-   mockSave(db);return{ok:true,updated:!!ex};
+   db.beneficiaries.push(rec);
+   mockSave(db);return{ok:true};
   }
   case 'beneficiariesList':{
    const viewer=myOrg();
@@ -2957,7 +2958,7 @@ async function submitProxyBen(e){e.preventDefault();
    notes:val('pben-notes').trim(),companions});
   S.benCamp=String(camp);S.beneficiaries=null;await loadBeneficiaries();
   toastOk('تم تسجيل المستفيد ✓');
-  showMsg('proxy-ben-msg','تم تسجيل '+name+' في كامب '+camp+(j&&j.updated?' (اتحدّث تسجيله اللي كان موجود)':'')+' ✓',true);
+  showMsg('proxy-ben-msg','تم تسجيل '+name+' في كامب '+camp+' ✓',true);
  }catch(err){clearBusy(btn);showMsg('proxy-ben-msg',err.message);toastError(err.message);}
  return false;
 }
