@@ -787,7 +787,7 @@ async function callApi(action,payload){
   case 'login':{
    let code=String(payload.code||'').trim();
    if(code.toLowerCase()==='admin')code='admin';
-   const j=await rawLive('login',{code,password:payload.password});
+   const j=await rawLive('login',{code,password:payload.password,remember:!!payload.remember});
    return normMe(j);
   }
   case 'forgotPassword':return rawLive('forgotPassword',{codeOrEmail:String(payload.codeOrEmail||'').trim()});
@@ -2007,9 +2007,9 @@ function renderLogin(err){
   ?'<form onsubmit="return doBeneficiaryLogin(event)">'+pwField('ben-password','باسورد المستفيدين','current-password','الباسورد')
    +'<button class="btn" id="ben-login-btn">دخول كمستفيد</button></form>'
    +'<p class="muted" style="text-align:center;margin-top:12px">الباسورد بيوصلك من لجنة المعلومات في الكامب.</p>'
-  :'<form onsubmit="return doLogin(event)"><div class="field"><label>الكود</label><input id="code" autocomplete="username" required placeholder="الكود"></div>'
+  :'<form onsubmit="return doLogin(event)"><div class="field"><label>الكود</label><input id="code" autocomplete="username" required placeholder="الكود" value="'+esc(localStorage.getItem('camp48_code')||'')+'"></div>'
    +pwField('password','الباسورد','current-password','الباسورد')
-   +'<button class="btn" id="login-btn">دخول</button></form>'
+   +'<label style="display:flex;align-items:center;gap:8px;margin:4px 0 14px;font-weight:700;cursor:pointer"><input type="checkbox" id="remember" checked style="width:20px;height:20px"> حفظ تسجيل الدخول على الجهاز ده</label><button class="btn" id="login-btn">دخول</button></form>'
    +'<p style="text-align:center;margin-top:12px"><a href="#" onclick="openForgot();return false" style="font-weight:800">نسيت الباسورد؟</a></p>'
    +'<p class="muted" style="text-align:center;margin-top:12px">أول مرة؟ ادخل بالباسورد المؤقت اللي الأدمن بعتهولك، وهيطلب منك تغيّره على طول.</p>')
  +'</div>';
@@ -2039,7 +2039,7 @@ async function doForgot(e){e.preventDefault();
 }
 async function doLogin(e){e.preventDefault();
  const btn=document.getElementById('login-btn');setBusy(btn,'جاري الدخول...');
- try{const j=await post('/api/login',{code:document.getElementById('code').value,password:document.getElementById('password').value});
+ try{const remember=document.getElementById('remember')&&document.getElementById('remember').checked;const j=await post('/api/login',{code:document.getElementById('code').value,password:document.getElementById('password').value,remember});if(remember)localStorage.setItem('camp48_code',document.getElementById('code').value.trim());else localStorage.removeItem('camp48_code');
   if(j.camps!==undefined||j.admin){applyMe(j);document.body.classList.remove('login-mode');
    if(j.must_change_password||(j.user&&j.user.must_change_password))renderChangePassword(true);
    else if(S.admin){renderLoading();await loadAdmin();}
