@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta name="description" content="بوابة منظّمين كامب 48 محافظات — إدارة أعمدة رسالة">
 <title>كامب 48 محافظات | منظّمين رسالة</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" id="theme-color" content="#ffffff">
@@ -194,7 +195,7 @@ a{color:var(--accent-text);font-weight:700}
   max-width:640px;margin:12px auto 0;background:var(--warning-bg);color:var(--warning-text);text-align:center;
   font-size:13px;font-weight:800;padding:9px 12px;border:1px solid var(--warning-border);border-radius:12px;
 }
-.wrap{max-width:640px;margin:0 auto;padding:16px 14px 34px}
+.wrap{max-width:640px;margin:0 auto;padding:16px 14px 34px;min-height:72vh}
 .footer{text-align:center;padding:6px 0 4px}
 .footer .a3meda{color:var(--maroon);font-weight:900;font-size:14px}
 .credit{text-align:center;color:var(--text-muted);font-size:12px;padding:4px 0 16px;direction:ltr}
@@ -283,7 +284,7 @@ body.login-mode{
   background:
     linear-gradient(180deg,transparent 62%,rgba(35,42,51,.16)),
     var(--app-bg-image) center 38%/cover no-repeat;
-  box-shadow:var(--shadow);animation:rise .35s ease both;
+  box-shadow:var(--shadow);
 }
 .login-photo::after{content:"";position:absolute;inset:auto 0 0 0;height:5px;background:var(--resala-strip)}
 
@@ -584,9 +585,9 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 @keyframes splash-pulse{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:1;transform:scale(1.25)}}
 @media print{#splash{display:none!important}}
 </style></head>
-<body>
+<body class="login-mode">
 <div id="splash" aria-label="جاري التحميل"><div class="splash-ring"><div class="splash-logo"></div></div><div class="splash-title">كامب 48 محافظات</div><div class="splash-sub">جاري التحميل</div><div class="splash-dots"><span></span><span></span><span></span></div></div>
-<script>(function(){var t=Date.now();function hide(){var el=document.getElementById('splash');if(!el)return;var wait=Math.max(0,1100-(Date.now()-t));setTimeout(function(){el.classList.add('hide');setTimeout(function(){el.remove()},500)},wait)}if(document.readyState==='complete')hide();else window.addEventListener('load',hide);setTimeout(hide,6000)})();</script>
+<script>(function(){var t=Date.now();function hide(){var el=document.getElementById('splash');if(!el)return;var wait=Math.max(0,450-(Date.now()-t));setTimeout(function(){el.classList.add('hide');setTimeout(function(){el.remove()},500)},wait)}if(document.readyState==='complete')hide();else window.addEventListener('load',hide);setTimeout(hide,6000)})();</script>
 <header class="app-header">
   <div class="resala-logo" aria-label="RESALA"><span class="l-r">R</span><span class="l-e">E</span><span class="l-s">S</span><span class="l-a1">A</span><span class="l-l">L</span><span class="l-a2">A</span></div>
   <div class="slogan">شكراً رسالة ... غيرتي حياتي !!</div>
@@ -594,7 +595,7 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
   <p class="sub">بوابة منظّمين الكامب</p>
   <div class="organizer-band"><span class="label">Organizer</span></div>
 </header>
-<div class="wrap" id="app"></div>
+<main class="wrap" id="app"></main>
 <div class="footer"><div class="a3meda-logo footer-logo" role="img" aria-label="إدارة أعمدة رسالة"></div><div class="slogan2">طريق جديد ... لتقوية العواميد</div></div>
 <div class="credit">Created by Mohamed Majd El-Din</div>
 <div id="print-area"></div>
