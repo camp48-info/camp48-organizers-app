@@ -648,7 +648,7 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',benEditingRow:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:''};}
+function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:''};}
 let S=freshState();
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -829,6 +829,7 @@ async function callApi(action,payload){
    return Object.assign({},j,{orgs:(j.orgs||j.members||[]).map(normOrg)});}
   case 'beneficiaryRegisterOrg':return rawLive('beneficiaryRegisterOrg',Object.assign({},payload));
   case 'beneficiaryUpdate':{const j=await rawLive('beneficiaryUpdate',{row:payload.row,
+   expectedOldIdNumber:String(payload.expectedOldIdNumber||'').trim(),
    idNumber:String(payload.idNumber||'').trim(),name:String(payload.name||'').trim(),
    phone:normPhone(payload.phone),branch:String(payload.branch||'').trim(),
    allowances:Number(payload.allowances),notes:String(payload.notes||'').trim(),
@@ -1868,6 +1869,9 @@ async function mockApi(action,p){
     fail('تعديل المستفيدين متاح للأدمن ولجنة المعلومات وليدر اللجنة الفنية بس.');
    const rec=(db.beneficiaries||[]).find(b=>String(b.row)===String(p.row));
    if(!rec)fail('المستفيد ده مش موجود.');
+   const expectedOldIdNumber=String(p.expectedOldIdNumber||'').trim();
+   if(!expectedOldIdNumber||expectedOldIdNumber!==String(rec.idNumber||'').trim())
+    fail('بيانات المستفيد اتغيرت من ساعة ما فتحت التعديل، حدّث الصفحة وافتح التعديل من جديد.');
    const idNumber=String(p.idNumber||'').trim(),name=String(p.name||'').trim();
    const phone=normPhone(p.phone),branch=String(p.branch||'').trim();
    const allowances=Number(p.allowances);
@@ -3519,7 +3523,7 @@ function beneficiariesSection(){
 function addEditBenCompanion(){const box=document.getElementById('eben-companions');if(!box)return;
  const d=document.createElement('div');d.innerHTML=companionRow('');box.appendChild(d.firstChild);
  const inputs=box.querySelectorAll('.ben-companion');inputs[inputs.length-1].focus();}
-function closeEditBeneficiary(){S.benEditingRow=null;
+function closeEditBeneficiary(){S.benEditingRow=null;S.benEditingOldIdNumber=null;
  const m=document.getElementById('beneficiary-edit-modal');if(m)m.innerHTML='';
  document.removeEventListener('keydown',editBeneficiaryEsc);}
 function editBeneficiaryEsc(e){if(e.key==='Escape')closeEditBeneficiary();}
@@ -3528,6 +3532,7 @@ function editBeneficiary(row){
  const b=(S.beneficiaries||[]).find(x=>String(x.row)===String(row));
  if(!b){toastError('المستفيد ده مش موجود.');return;}
  S.benEditingRow=b.row;
+ S.benEditingOldIdNumber=String(b.idNumber||'');
  const camp=beneficiaryCampOptions().find(c=>String(c.number)===String(b.camp))||{number:b.camp,label:''};
  const companions=(b.companions&&b.companions.length?b.companions:['']);
  document.getElementById('beneficiary-edit-modal').innerHTML=
@@ -3568,12 +3573,15 @@ async function submitEditBeneficiary(e){e.preventDefault();
  if(!allowRaw||isNaN(allowances)||allowances<0)return fail('اكتب مبلغ البدلات صح.');
  const companions=[...document.querySelectorAll('#eben-companions .ben-companion')]
   .map(i=>i.value.trim()).filter(Boolean);
- const payload={row:old.row,idNumber,name,phone,branch,allowances,
+ const payload={row:old.row,
+  expectedOldIdNumber:String(S.benEditingOldIdNumber!=null?S.benEditingOldIdNumber:(old.idNumber||'')),
+  idNumber,name,phone,branch,allowances,
   notes:val('eben-notes').trim(),companions};
  const btn=document.getElementById('eben-btn');setBusy(btn,'جاري الحفظ...');toastLoading('جاري حفظ تعديل المستفيد...');
  try{
   const j=await callApi('beneficiaryUpdate',payload);
   const updated=(j&&j.beneficiary)||Object.assign({},old,payload);
+  delete updated.expectedOldIdNumber;
   if(j&&Array.isArray(j.beneficiaries))S.beneficiaries=j.beneficiaries;
   else S.beneficiaries=(S.beneficiaries||[]).map(x=>String(x.row)===String(old.row)?updated:x);
   if(String(S.benEvalCamp)===String(old.camp)&&String(S.benEvalId)===String(old.idNumber))
