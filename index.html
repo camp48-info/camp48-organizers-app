@@ -609,6 +609,7 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 <div id="forgot-modal"></div>
 <div id="install-modal"></div>
 <div id="photo-modal"></div>
+<div id="beneficiary-edit-modal"></div>
 <div id="toast" aria-live="polite"></div>
 <button type="button" id="install-btn" class="install-btn" onclick="installApp()" hidden>📱 ثبّت التطبيق</button>
 <button type="button" id="theme-toggle" class="theme-toggle" onclick="toggleTheme()" aria-pressed="false" aria-label="تفعيل الوضع الداكن"><span class="theme-icon" aria-hidden="true">🌙</span><span class="theme-label">الوضع الداكن</span></button>
@@ -647,7 +648,7 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:''};
+let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',benEditingRow:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:''};
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number(n||0).toLocaleString('ar-EG')+' جنيه';
@@ -823,6 +824,13 @@ async function callApi(action,payload){
   case 'setBenEvalPerm':{const j=await rawLive('setBenEvalPerm',{code:payload.code,allowed:!!payload.allowed});
    return Object.assign({},j,{orgs:(j.orgs||j.members||[]).map(normOrg)});}
   case 'beneficiaryRegisterOrg':return rawLive('beneficiaryRegisterOrg',Object.assign({},payload));
+  case 'beneficiaryUpdate':{const j=await rawLive('beneficiaryUpdate',{row:payload.row,
+   idNumber:String(payload.idNumber||'').trim(),name:String(payload.name||'').trim(),
+   phone:normPhone(payload.phone),branch:String(payload.branch||'').trim(),
+   allowances:Number(payload.allowances),notes:String(payload.notes||'').trim(),
+   companions:(payload.companions||[]).map(x=>String(x).trim()).filter(Boolean)});
+   return Object.assign({},j,{beneficiary:j.beneficiary?normBeneficiary(j.beneficiary):null,
+    beneficiaries:Array.isArray(j.beneficiaries)?j.beneficiaries.map(normBeneficiary):undefined});}
   case 'aBeneficiaryDel':return rawLive('aBeneficiaryDel',{row:payload.row,confirmCode:payload.confirmCode});
   case 'requestDeleteCode':return rawLive('requestDeleteCode',payload,30000);
   case 'setBeneficiaryDeletePerm':{const j=await rawLive('setBeneficiaryDeletePerm',{code:payload.code,allowed:!!payload.allowed});
@@ -1826,6 +1834,36 @@ async function mockApi(action,p){
    if(ex)Object.assign(ex,rec);else db.benEvals.push(rec);
    mockSave(db);return{ok:true,eval:rec,evals:canReportM?db.benEvals.slice():undefined};
   }
+  case 'beneficiaryUpdate':{
+   const viewer=myOrg();
+   if(!sess.admin&&!(viewer&&viewer.active&&viewer.idStatus==='approved'))
+    fail('تعديل المستفيدين متاح للأدمن وأي منظّم بطاقته معتمدة بس.');
+   const rec=(db.beneficiaries||[]).find(b=>String(b.row)===String(p.row));
+   if(!rec)fail('المستفيد ده مش موجود.');
+   const idNumber=String(p.idNumber||'').trim(),name=String(p.name||'').trim();
+   const phone=normPhone(p.phone),branch=String(p.branch||'').trim();
+   const allowances=Number(p.allowances);
+   if(!idNumber)fail('اكتب رقم ID.');
+   if(name.split(/\s+/).filter(Boolean).length<4)fail('اكتب الاسم رباعي من واقع بطاقة الرقم القومي.');
+   if(!/^01\d{9}$/.test(phone))fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
+   if(!branch)fail('اكتب الفرع.');
+   if(p.allowances===''||p.allowances==null||isNaN(allowances)||allowances<0)fail('اكتب مبلغ البدلات صح.');
+   if(!Array.isArray(p.companions||[]))fail('أسماء المرافقين مش مظبوطة.');
+   const duplicate=(db.beneficiaries||[]).some(b=>String(b.row)!==String(rec.row)&&
+    String(b.camp)===String(rec.camp)&&String(b.idNumber).trim()===idNumber);
+   if(duplicate)fail('رقم ID ده مسجل لمستفيد تاني في نفس الكامب، التعديل مش هيتم عشان ما يحصلش تكرار.');
+   const oldIdNumber=String(rec.idNumber);
+   Object.assign(rec,{idNumber,name,phone,branch,allowances,
+    notes:String(p.notes||'').trim(),
+    companions:(p.companions||[]).map(x=>String(x).trim()).filter(Boolean)});
+   (db.benEvals||[]).forEach(e=>{
+    if(String(e.camp)===String(rec.camp)&&String(e.idNumber)===oldIdNumber){
+     e.idNumber=idNumber;e.name=name;
+    }
+   });
+   mockSave(db);
+   return{ok:true,beneficiary:Object.assign({},rec),beneficiaries:(db.beneficiaries||[]).slice()};
+  }
   case 'setBeneficiaryDeletePerm':{
    const viewer=myOrg();
    if(!sess.admin&&!(viewer&&viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||'')))
@@ -2122,7 +2160,7 @@ async function doLogin(e){e.preventDefault();
  }catch(err){clearBusy(btn);btn.textContent='دخول';msg('login-msg',err.message);}
  return false;
 }
-async function logout(){try{await post('/api/logout')}catch(e){}S={...S,user:null,admin:false,orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',beneficiaries:null,benCamp:'',benSearch:'',permOrgs:null,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',editingCamp:null,orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',att:[]};renderLogin();}
+async function logout(){try{await post('/api/logout')}catch(e){}S={...S,user:null,admin:false,orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',beneficiaries:null,benCamp:'',benSearch:'',benEditingRow:null,permOrgs:null,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',editingCamp:null,orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',att:[]};renderLogin();}
 function pwField(id,label,auto,ph){
  return '<div class="field"><label>'+label+'</label><div class="pw-field"><input id="'+id+'" type="password" autocomplete="'+auto+'" required placeholder="'+(ph||label)+'">'
  +'<button type="button" class="pw-toggle" onclick="togglePw(\''+id+'\',this)">إظهار</button></div></div>';
@@ -2160,6 +2198,8 @@ async function doChangePassword(e,forced){e.preventDefault();
 /* ---------- اعتماد البطاقة (لجنة المعلومات) ---------- */
 function isInfoLeader(){return !!(S.user&&S.user.committee==='لجنة المعلومات'&&/ليدر/.test(S.user.committee_role||''));}
 function canDeleteBeneficiaries(){return !!(S.admin||(idApproved()&&(isInfoLeader()||(S.user&&S.user.canDeleteBeneficiaries))));}
+/* تعديل بيانات المستفيد مفتوح للأدمن وأي منظّم بطاقته معتمدة، مش مربوط بصلاحية الحذف */
+function canEditBeneficiaries(){return !!(S.admin||idApproved());}
 function canManageBenDeletePerm(){return !!(S.admin||(idApproved()&&isInfoLeader()));}
 const benDeleteBadge=o=>o&&o.canDeleteBeneficiaries?'<span class="badge-role badge-open">🗑️ صلاحية حذف المستفيدين</span>':'';
 async function loadPermOrgs(){
@@ -3408,11 +3448,84 @@ function beneficiariesSection(){
   +'<br>التليفون: <span class="phone-num">'+esc(b.phone)+'</span>'+(prOnly?'':' · البدلات: '+money(b.allowances))
   +(b.companions&&b.companions.length?'<br>المرافقين: '+esc(b.companions.join('، ')):'')
   +(b.notes?'<br>ملاحظات: '+esc(b.notes):'')+'</div>'
-   +(!prOnly&&canDeleteBeneficiaries()?'<div class="actions"><button class="btn btn-danger btn-sm" style="width:auto" onclick="delBeneficiary(\''+esc(b.row)+'\',this)">🗑️ حذف</button></div>':'')
+   +(canEditBeneficiaries()?'<div class="actions"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="editBeneficiary(\''+esc(b.row)+'\')">✏️ تعديل</button>'
+    +(!prOnly&&canDeleteBeneficiaries()?'<button class="btn btn-danger btn-sm" style="width:auto" onclick="delBeneficiary(\''+esc(b.row)+'\',this)">🗑️ حذف</button>':'')+'</div>':'')
   +'</div>').join('');
  return html+'</div>';
 }
 
+function addEditBenCompanion(){const box=document.getElementById('eben-companions');if(!box)return;
+ const d=document.createElement('div');d.innerHTML=companionRow('');box.appendChild(d.firstChild);
+ const inputs=box.querySelectorAll('.ben-companion');inputs[inputs.length-1].focus();}
+function closeEditBeneficiary(){S.benEditingRow=null;
+ const m=document.getElementById('beneficiary-edit-modal');if(m)m.innerHTML='';
+ document.removeEventListener('keydown',editBeneficiaryEsc);}
+function editBeneficiaryEsc(e){if(e.key==='Escape')closeEditBeneficiary();}
+function editBeneficiary(row){
+ if(!canEditBeneficiaries()){toastError('تعديل المستفيدين متاح للأدمن وأي منظّم بطاقته معتمدة بس.');return;}
+ const b=(S.beneficiaries||[]).find(x=>String(x.row)===String(row));
+ if(!b){toastError('المستفيد ده مش موجود.');return;}
+ S.benEditingRow=b.row;
+ const camp=beneficiaryCampOptions().find(c=>String(c.number)===String(b.camp))||{number:b.camp,label:''};
+ const companions=(b.companions&&b.companions.length?b.companions:['']);
+ document.getElementById('beneficiary-edit-modal').innerHTML=
+  '<div class="col-picker-overlay" onclick="if(event.target===this)closeEditBeneficiary()">'
+  +'<div class="col-picker-card" role="dialog" aria-modal="true" aria-label="تعديل مستفيد">'
+  +'<h3 style="margin-bottom:6px">✏️ تعديل مستفيد</h3>'
+  +'<p class="muted" style="margin-bottom:12px">عدّل أي بيان غلط واحفظ. الكامب ثابت، ولو غيّرت رقم ID تقييمات المستفيد هتتنقل للرقم الجديد.</p>'
+  +'<div class="msg" id="eben-msg"></div><form onsubmit="return submitEditBeneficiary(event)">'
+  +'<div class="field"><label>الكامب (ثابت)</label><input id="eben-camp" value="'+esc(campTitle(camp))+'" disabled></div>'
+  +'<div class="field"><label>رقم ID</label><input id="eben-id" required autocomplete="off" placeholder="رقم ID" value="'+esc(b.idNumber)+'"></div>'
+  +'<div class="field"><label>الاسم رباعي من واقع بطاقة الرقم القومي</label><input id="eben-name" required autocomplete="off" placeholder="الاسم رباعي" value="'+esc(b.name)+'"></div>'
+  +'<div class="field"><label>رقم التليفون</label><input id="eben-phone" required inputmode="tel" placeholder="01xxxxxxxxx" value="'+esc(b.phone)+'"></div>'
+  +'<div class="field"><label>الفرع</label><input id="eben-branch" required list="eben-branch-list" autocomplete="off" placeholder="مثال: سوهاج" value="'+esc(b.branch)+'">'
+  +'<datalist id="eben-branch-list">'+branchSuggestions().map(x=>'<option value="'+esc(x)+'"></option>').join('')+'</datalist></div>'
+  +'<div class="field"><label>البدلات (جنيه)</label><input id="eben-allow" required inputmode="decimal" placeholder="مثال: 500" value="'+esc(b.allowances)+'"></div>'
+  +'<div class="field"><label>ملاحظات</label><textarea id="eben-notes" rows="2" placeholder="أي ملاحظات للتسكين أو غيره">'+esc(b.notes||'')+'</textarea></div>'
+  +'<div class="field"><label>أسماء المرافقين</label><div id="eben-companions">'+companions.map(companionRow).join('')+'</div>'
+  +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="addEditBenCompanion()">➕ إضافة مرافق</button></div>'
+  +'<div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-ghost" style="flex:1" onclick="closeEditBeneficiary()">إلغاء</button>'
+  +'<button class="btn" style="flex:2" id="eben-btn">حفظ التعديل</button></div>'
+  +'</form></div></div>';
+ document.addEventListener('keydown',editBeneficiaryEsc);
+ const i=document.getElementById('eben-id');if(i)i.focus();
+}
+async function submitEditBeneficiary(e){e.preventDefault();
+ const row=S.benEditingRow;
+ const old=(S.beneficiaries||[]).find(x=>String(x.row)===String(row));
+ if(!old){closeEditBeneficiary();toastError('المستفيد ده مش موجود.');return false;}
+ const idNumber=val('eben-id').trim(),name=val('eben-name').trim();
+ const phone=normPhone(val('eben-phone')),branch=val('eben-branch').trim();
+ const allowRaw=val('eben-allow').trim(),allowances=Number(allowRaw.replace(/,/g,''));
+ const fail=m=>{showMsg('eben-msg',m);toastError(m);return false;};
+ if(!idNumber)return fail('اكتب رقم ID.');
+ if(name.split(/\s+/).filter(Boolean).length<4)return fail('اكتب الاسم رباعي من واقع بطاقة الرقم القومي.');
+ if(!/^01\d{9}$/.test(phone))return fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
+ if(!branch)return fail('اكتب الفرع.');
+ if(!allowRaw||isNaN(allowances)||allowances<0)return fail('اكتب مبلغ البدلات صح.');
+ const companions=[...document.querySelectorAll('#eben-companions .ben-companion')]
+  .map(i=>i.value.trim()).filter(Boolean);
+ const payload={row:old.row,idNumber,name,phone,branch,allowances,
+  notes:val('eben-notes').trim(),companions};
+ const btn=document.getElementById('eben-btn');setBusy(btn,'جاري الحفظ...');toastLoading('جاري حفظ تعديل المستفيد...');
+ try{
+  const j=await callApi('beneficiaryUpdate',payload);
+  const updated=(j&&j.beneficiary)||Object.assign({},old,payload);
+  if(j&&Array.isArray(j.beneficiaries))S.beneficiaries=j.beneficiaries;
+  else S.beneficiaries=(S.beneficiaries||[]).map(x=>String(x.row)===String(old.row)?updated:x);
+  if(String(S.benEvalCamp)===String(old.camp)&&String(S.benEvalId)===String(old.idNumber))
+   S.benEvalId=String(updated.idNumber);
+  (S.benEvalEvals||[]).forEach(ev=>{
+   if(String(ev.camp)===String(old.camp)&&String(ev.idNumber)===String(old.idNumber)){
+    ev.idNumber=String(updated.idNumber);ev.name=updated.name;
+   }
+  });
+  closeEditBeneficiary();
+  if(S.admin)renderAdmin();else renderOrg();
+  showMsg('ben-admin-msg','تم حفظ تعديل المستفيد ✓',true);toastOk('تم حفظ التعديل ✓');
+ }catch(err){clearBusy(btn);showMsg('eben-msg',err.message);toastError(err.message);}
+ return false;
+}
 async function askDeleteCode(kind,target,label){
  toastLoading('جاري إرسال كود التأكيد على الإيميل...');
  let j;
