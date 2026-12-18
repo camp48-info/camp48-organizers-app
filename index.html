@@ -648,7 +648,8 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-let S={user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',benEditingRow:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:''};
+function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',benEditingRow:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:''};}
+let S=freshState();
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=n=>Number(n||0).toLocaleString('ar-EG')+' جنيه';
@@ -721,7 +722,7 @@ function normBeneficiary(b){return{row:b.row,camp:String(b.camp),idNumber:String
  companions:Array.isArray(b.companions)?b.companions:(b.companions?String(b.companions).split(/[\n،,]/).map(x=>x.trim()).filter(Boolean):[]),at:b.at||''};}
 function normOrg(o){return{id:orgId(o.code),code:o.code,name:o.name,committee:o.committee,committee_role:o.role,
  nat_id:o.nationalId,phone:normPhone(o.phone),email:o.email||'',front_file:truthy(o.hasFront)?'1':'',back_file:truthy(o.hasBack)?'1':'',
- active:truthy(o.active)?1:0,att_count:0,has_password:true,must_change_password:null,
+ active:(o.active===undefined||o.active===null||truthy(o.active))?1:0,att_count:0,has_password:true,must_change_password:null,
  idStatus:o.idStatus||'none',idNote:o.idNote||'',canDeleteBeneficiaries:truthy(o.canDeleteBeneficiaries),canInventory:truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm),canBenEval:truthy(o.canBenEval!=null?o.canBenEval:o.benEvalPerm),
  attendedCamps:Array.isArray(o.attendedCamps)?o.attendedCamps.map(String):undefined};}
 function normEntry(e){return{id:e.row,camp_id:String(e.camp),camp_no:String(e.camp),code:e.code,name:e.name,
@@ -875,16 +876,17 @@ async function callApi(action,payload){
    return{ok:true,org:{code:payload.code||added.code||''},temp_password:j.tempPassword,orgs:(j.orgs||[]).map(normOrg)};
   }
   case 'aOrgUpd':{
-   const existing=S.orgs.find(o=>String(o.id)===String(payload.id))||{};
-   const code=existing.code||codeForId(payload.id);
+   const existing=S.orgs.find(o=>payload.code&&String(o.code)===String(payload.code))
+    ||S.orgs.find(o=>String(o.id)===String(payload.id))||{};
+   const code=payload.code||existing.code||codeForId(payload.id);
    const active=payload.del?false:(payload.active!==undefined?!!payload.active:!!existing.active);
-   const merged=Object.assign({},existing,payload);
+   const merged=Object.assign({},existing,payload,{code});
    const j=await rawLive('aOrgUpd',{org:orgReq(merged,code,active)});
    return{ok:true,orgs:(j.orgs||[]).map(normOrg)};
   }
   case 'aOrgDel':{const code=payload.code||codeForId(payload.id);const j=await rawLive('aOrgDel',{code,confirmCode:payload.confirmCode});return{ok:true,orgs:(j.orgs||[]).map(normOrg)};}
   case 'aOrgReset':{
-   const code=codeForId(payload.id);
+   const code=payload.code||codeForId(payload.id);
    const j=await rawLive('aOrgReset',{code,tempPassword:String(payload.temp_password||'').trim()});
    return{ok:true,org:{code},temp_password:j.tempPassword};
   }
@@ -1858,10 +1860,12 @@ async function mockApi(action,p){
   }
   case 'beneficiaryUpdate':{
    const viewer=myOrg();
-   if(!sess.admin&&!(viewer&&viewer.active&&viewer.idStatus==='approved'))
-    fail('تعديل المستفيدين متاح للأدمن وأي منظّم بطاقته معتمدة بس.');
-   if(!sess.admin&&viewer.committee==='لجنة PR'&&/ليدر/.test(viewer.committee_role||viewer.role||''))
+   if(!sess.admin&&viewer&&viewer.committee==='لجنة PR'&&/ليدر/.test(viewer.committee_role||viewer.role||''))
     fail('ليدر لجنة PR له كشف التسكين بس، من غير تعديل مستفيدين.');
+   if(!sess.admin&&!(viewer&&viewer.active&&viewer.idStatus==='approved'
+    &&(viewer.committee==='لجنة المعلومات'
+     ||(viewer.committee==='اللجنة الفنية'&&/ليدر/.test(viewer.committee_role||viewer.role||'')))))
+    fail('تعديل المستفيدين متاح للأدمن ولجنة المعلومات وليدر اللجنة الفنية بس.');
    const rec=(db.beneficiaries||[]).find(b=>String(b.row)===String(p.row));
    if(!rec)fail('المستفيد ده مش موجود.');
    const idNumber=String(p.idNumber||'').trim(),name=String(p.name||'').trim();
@@ -1900,7 +1904,9 @@ async function mockApi(action,p){
   case 'requestDeleteCode':return{ok:true,emailHint:'(تجريبي)'};
   case 'aBeneficiaryDel':{
    const viewer=myOrg();
-   if(!sess.admin&&!(viewer&&viewer.idStatus==='approved'&&((viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||''))||viewer.canDeleteBeneficiaries)))
+   if(!sess.admin&&viewer&&viewer.committee==='لجنة PR'&&/ليدر/.test(viewer.committee_role||viewer.role||''))
+    fail('ليدر لجنة PR له كشف التسكين بس، من غير حذف مستفيدين.');
+   if(!sess.admin&&!(viewer&&viewer.active&&viewer.idStatus==='approved'&&((viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||''))||viewer.canDeleteBeneficiaries)))
     fail('حذف المستفيدين للأدمن وليدر لجنة المعلومات واللي معاهم الصلاحية بس.');
    const before=db.beneficiaries.length;
    db.beneficiaries=db.beneficiaries.filter(b=>String(b.row)!==String(p.row));
@@ -1932,7 +1938,7 @@ async function mockApi(action,p){
    }
    const committee=String(p.committee||'').trim();
    if(COMMITTEES.indexOf(committee)<0)fail('اختار اللجنة من القائمة.');
-   if(!sess.admin&&!servicesLeaderM&&committee!==viewer.committee)fail('تقدر تجرد لجنتك بس.');
+   if(!sess.admin&&committee!==viewer.committee)fail('تقدر تجرد لجنتك بس، وباقي اللجان للعرض بس.');
    const camp=db.camps.find(c=>String(c.number)===String(p.camp));
    if(!camp)fail('الكامب ده مش موجود.');
    const items=(p.items||[]).map(x=>({item:String(x.item||'').trim(),count:Number(x.qty!=null?x.qty:x.count)}))
@@ -2104,13 +2110,23 @@ async function mockApi(action,p){
 function topbar(title){return '<div class="topbar"><h2>'+esc(title)+'</h2><button class="btn btn-ghost btn-sm" style="width:auto" onclick="logout()">خروج</button></div>';}
 function applyMe(j){Object.assign(S,{user:j.user,camps:j.camps||[],att:j.att||[],
  branches:j.branches||[],admin:!!j.admin});}
+function clearLocalSession(){
+ const loginMode=S.loginMode||'org';
+ S=freshState();S.loginMode=loginMode;
+ ORG_IDS={};ORG_CODES={};
+ setToken('');
+ try{localStorage.removeItem(CACHE_KEY);}catch(e){}
+ ['print-area','beneficiary-edit-modal','forgot-modal','photo-modal','reset-pw-modal']
+  .forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML='';});
+ clearToast();
+}
 async function refreshInBackground(){
  try{const j=await api('/api/me');applyMe(j);
   document.body.classList.remove('login-mode');
   if(j.must_change_password||(j.user&&j.user.must_change_password)){renderChangePassword(true);return;}
   if(S.admin)await loadAdminData();else if(!userIsTyping())renderOrg();
   saveCache();
- }catch(e){if(!S.user)renderLogin();}
+ }catch(e){clearLocalSession();renderLogin();}
 }
 async function boot(){
  if(!TOKEN&&BEN&&BEN.token){renderBeneficiaryForm();return;}
@@ -2126,7 +2142,7 @@ async function boot(){
   if(j.must_change_password||(j.user&&j.user.must_change_password))renderChangePassword(true);
   else if(S.admin)await loadAdmin();else renderOrg();
   saveCache();
- }catch(e){renderLogin();}
+ }catch(e){clearLocalSession();renderLogin();}
 }
 function renderLogin(err){
  document.body.classList.add('login-mode');
@@ -2184,7 +2200,7 @@ async function doLogin(e){e.preventDefault();
  }catch(err){clearBusy(btn);btn.textContent='دخول';msg('login-msg',err.message);}
  return false;
 }
-async function logout(){try{await post('/api/logout')}catch(e){}S={...S,user:null,admin:false,orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',beneficiaries:null,benCamp:'',benSearch:'',benEditingRow:null,permOrgs:null,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',editingCamp:null,orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',att:[]};renderLogin();}
+async function logout(){try{await post('/api/logout')}catch(e){}clearLocalSession();renderLogin();}
 function pwField(id,label,auto,ph){
  return '<div class="field"><label>'+label+'</label><div class="pw-field"><input id="'+id+'" type="password" autocomplete="'+auto+'" required placeholder="'+(ph||label)+'">'
  +'<button type="button" class="pw-toggle" onclick="togglePw(\''+id+'\',this)">إظهار</button></div></div>';
@@ -2221,10 +2237,10 @@ async function doChangePassword(e,forced){e.preventDefault();
 
 /* ---------- اعتماد البطاقة (لجنة المعلومات) ---------- */
 function isInfoLeader(){return !!(S.user&&S.user.committee==='لجنة المعلومات'&&/ليدر/.test(S.user.committee_role||''));}
-function canDeleteBeneficiaries(){return !!(S.admin||(idApproved()&&(isInfoLeader()||(S.user&&S.user.canDeleteBeneficiaries))));}
-/* تعديل بيانات المستفيد مفتوح للأدمن وأي منظّم بطاقته معتمدة، مش مربوط بصلاحية الحذف؛
-   الاستثناء الوحيد ليدر لجنة PR لأن صلاحيته كشف التسكين بس */
-function canEditBeneficiaries(){return !!(S.admin||(idApproved()&&!isPRHousingOnly()));}
+function canDeleteBeneficiaries(){return !!(S.admin||(idApproved()&&!isPRLeader()&&(isInfoLeader()||(S.user&&S.user.canDeleteBeneficiaries))));}
+/* تعديل بيانات المستفيد للأدمن ولجنة المعلومات وليدر اللجنة الفنية بس؛
+   ليدر لجنة PR صلاحيته كشف التسكين بس */
+function canEditBeneficiaries(){return !!(S.admin||canSeeAllowancesReport());}
 function canManageBenDeletePerm(){return !!(S.admin||(idApproved()&&isInfoLeader()));}
 const benDeleteBadge=o=>o&&o.canDeleteBeneficiaries?'<span class="badge-role badge-open">🗑️ صلاحية حذف المستفيدين</span>':'';
 async function loadPermOrgs(){
@@ -2263,7 +2279,7 @@ function benDeletePermSection(){
   +(S.admin?'renderAdmin()':'renderOrg()')+';const i=document.querySelector(\'#ben-perm-search input\');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}" id="ben-perm-search-input"></div>';
  html=html.replace('class="search-box field"','class="search-box field" id="ben-perm-search"');
  if(!list.length)html+='<div class="empty">مافيش منظّمين مطابقين.</div>';
- html+=list.map(o=>'<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)+' '+benDeleteBadge(o)+' '+benDeleteBadge(o)
+ html+=list.map(o=>'<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)+' '+benDeleteBadge(o)
   +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')+'</div>'
   +'<div class="actions"><button class="btn '+(o.canDeleteBeneficiaries?'btn-danger':'btn-ghost')+' btn-sm" style="width:auto" onclick="toggleBenDeletePerm(\''+esc(o.code)+'\','+(o.canDeleteBeneficiaries?'false':'true')+',this)">'
   +(o.canDeleteBeneficiaries?'سحب صلاحية الحذف':'إعطاء صلاحية الحذف')+'</button></div></div>').join('');
@@ -2403,7 +2419,7 @@ function reportsSection(){
   if(canSeeAllowancesReport())html+=card('💰','تقرير البدلات','بدلات المنظّمين وكشف البطايق PDF وإكسيل',"S.orgView='report';renderOrg()");
   if(canSeeBeneficiaries())html+=card('🎒','المستفيدين',isPRHousingOnly()?'كشف التسكين لكل الكامبات، اختار الكامب':'كشف التسكين وبدلات الفروع PDF وإكسيل',"S.orgView='beneficiaries';renderOrg()");
   if(canViewInventory())html+=card('📦','جرد اللجنة',isServicesLeader()?'جرد كل اللجان وتقرير الطباعة بالتوقيع':'جرد لجنتك السابق وتقرير الطباعة بالتوقيع',"S.orgView='inventory';renderOrg()");
-  if(isLeader())html+=card('⭐','تقييمات الكامب','تقييم أعضاء لجنتك والتقييمات المفتوحة ليك',"S.orgView='evals';renderOrg()");
+  if(isLeader()||isHrFollower())html+=card('⭐','تقييمات الكامب',isLeader()?'تقييم أعضاء لجنتك والتقييمات المفتوحة ليك':'تقارير تقييمات اللجان اللي بتتابعها',"S.orgView='evals';renderOrg()");
   if(canBenEval())html+=card('⭐','تقييمات المستفيدين',canSeeBenEvalReports()?'تقييم المستفيدين وتقارير كل اللجان مجمعة باللجنة والكامب':'تقييم مستفيدين الكامب ببنود مفتوحة من اختيارك',"S.orgView='benevals';renderOrg()");
  }
  return html+'</div>';
@@ -2521,8 +2537,14 @@ async function submitAtt(e){e.preventDefault();
 /* ---------- جرد اللجنة ---------- */
 function isServicesLeader(){return !!(S.user&&idApproved()&&S.user.committee==='لجنة الخدمات'&&/ليدر/.test(S.user.committee_role||''));}
 function canViewInventory(){return !!(S.admin||idApproved());}
-function canInventory(){if(S.invData&&S.invData.canInventory!=null)return !!S.invData.canInventory;
- return !!(S.admin||(idApproved()&&(isLeader()||(S.user&&S.user.canInventory))));}
+function canInventory(committee){
+ if(S.admin)return true;
+ if(!idApproved()||!S.user)return false;
+ const target=committee||S.invCommittee||S.user.committee;
+ if(target!==S.user.committee)return false;
+ if(S.invData&&S.invData.canInventory!=null)return !!S.invData.canInventory;
+ return !!(isLeader()||S.user.canInventory);
+}
 function canViewAllInventory(){return !!(S.admin||isServicesLeader()||(S.invData&&S.invData.scope==='all'));}
 function invCamps(){const d=S.invData;
  let camps=(d&&d.camps&&d.camps.length)?d.camps:(S.admin?S.allCamps:S.camps);
@@ -2593,7 +2615,15 @@ async function saveInventory(btn){
  try{
   const j=await callApi('inventorySave',{camp:S.invCamp,committee:S.invCommittee,
    items:items.map(x=>({item:x.item,count:Number(x.count)}))});
-  if(j&&j.inventories)S.invData=j;
+  if(j&&j.inventories){
+   const prev=S.invData||{};
+   S.invData=j;
+   if(!(j.members&&j.members.length)&&(prev.members&&prev.members.length))S.invData.members=prev.members;
+   if(!(j.camps&&j.camps.length)&&(prev.camps&&prev.camps.length))S.invData.camps=prev.camps;
+   if(j.canInventory==null&&prev.canInventory!=null)S.invData.canInventory=prev.canInventory;
+   if(j.canViewInventory==null&&prev.canViewInventory!=null)S.invData.canViewInventory=prev.canViewInventory;
+   if(!j.scope&&prev.scope)S.invData.scope=prev.scope;
+  }
   S.invDraftKey='';saveCache();
   if(S.admin)renderAdmin();else renderOrg();
   showMsg('inv-msg','تم حفظ جرد '+S.invCommittee+' في كامب '+S.invCamp+' ✓',true);
@@ -2673,7 +2703,7 @@ function inventorySection(){
   +(editable?'<button class="btn" style="flex:2" onclick="saveInventory(this)">حفظ الجرد</button>':'')
   +'<button class="btn btn-accent" style="flex:1" onclick="printInventory()">🖨️ طباعة / PDF</button>'
   +'<button class="btn btn-ghost" style="flex:1" onclick="downloadInventoryExcel()">إكسيل</button></div></div>';
- return html+(editable?invPermSection():'');
+ return html+invPermSection();
 }
 function invReportTitle(){return 'كامب 48 محافظات — جرد '+S.invCommittee+' · كامب '+S.invCamp;}
 function invSignerName(){const rec=invRecord();
@@ -2950,13 +2980,17 @@ function evalSection(){
    +'<div class="eval-progress"><div style="width:'+(members.length?Math.round(done/members.length*100):0)+'%"></div></div>'
    +members.map(evalMemberCard).join('')+'</div>';
  }
+ if(!members.length&&!S.admin&&!d.all)html+='<div class="card"><h3 style="margin-bottom:6px">⭐ تقييمات الكامب'
+  +(d.committee||(S.user&&S.user.committee)?' — '+esc(d.committee||S.user.committee):'')+'</h3>'
+  +evalCampSelect(false)
+  +'<div class="empty">'+(allMembers.length
+   ?'مافيش أعضاء من لجنتك نزلوا الكامب ده، فمافيش تقييم مطلوب. اختار كامب تاني من فوق.'
+   :'مافيش أعضاء في لجنتك لسه عشان تقيّمهم.')+'</div></div>';
  if(d.canSeeHr||(d.hrEvals&&d.hrEvals.length))html+=evalHrSection();
  if(d.lateEvaluations&&d.lateEvaluations.length)html+='<div class="card"><h3 style="margin-bottom:6px">⏰ تقييمات متأخرة</h3>'
   +d.lateEvaluations.map(x=>'<div class="list-item"><b>'+esc(x.leaderName||x.leaderCode)+'</b> — '+esc(x.committee)
    +'<div class="muted">كامب '+esc(x.camp)+' · آخر معاد كان الخميس '+esc(x.deadline)+'<br>لسه ما قيّمش: '+esc((x.missing||[]).join('، '))+'</div></div>').join('')+'</div>';
  if(d.all)html+=evalAllSection();
- else if(!members.length&&allMembers.length&&!S.admin)html+='<div class="card"><div class="empty">مافيش أعضاء من لجنتك نزلوا الكامب ده، فمافيش تقييم مطلوب.</div></div>';
- else if(!members.length&&!d.canSeeHr&&!(d.hrEvals&&d.hrEvals.length))html+='<div class="card"><div class="empty">مافيش أعضاء في لجنتك لسه عشان تقيّمهم.</div></div>';
  return html;
 }
 function tabEvals(){return evalSection();}
@@ -3474,8 +3508,10 @@ function beneficiariesSection(){
   +'<br>التليفون: <span class="phone-num">'+esc(b.phone)+'</span>'+(prOnly?'':' · البدلات: '+money(b.allowances))
   +(b.companions&&b.companions.length?'<br>المرافقين: '+esc(b.companions.join('، ')):'')
   +(b.notes?'<br>ملاحظات: '+esc(b.notes):'')+'</div>'
-   +(canEditBeneficiaries()?'<div class="actions"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="editBeneficiary(\''+esc(b.row)+'\')">✏️ تعديل</button>'
-    +(!prOnly&&canDeleteBeneficiaries()?'<button class="btn btn-danger btn-sm" style="width:auto" onclick="delBeneficiary(\''+esc(b.row)+'\',this)">🗑️ حذف</button>':'')+'</div>':'')
+   +((canEditBeneficiaries()||canDeleteBeneficiaries())?'<div class="actions">'
+    +(canEditBeneficiaries()?'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="editBeneficiary(\''+esc(b.row)+'\')">✏️ تعديل</button>':'')
+    +(canDeleteBeneficiaries()?'<button class="btn btn-danger btn-sm" style="width:auto" onclick="delBeneficiary(\''+esc(b.row)+'\',this)">🗑️ حذف</button>':'')
+    +'</div>':'')
   +'</div>').join('');
  return html+'</div>';
 }
@@ -3488,7 +3524,7 @@ function closeEditBeneficiary(){S.benEditingRow=null;
  document.removeEventListener('keydown',editBeneficiaryEsc);}
 function editBeneficiaryEsc(e){if(e.key==='Escape')closeEditBeneficiary();}
 function editBeneficiary(row){
- if(!canEditBeneficiaries()){toastError(isPRHousingOnly()?'ليدر لجنة PR له كشف التسكين بس، من غير تعديل مستفيدين.':'تعديل المستفيدين متاح للأدمن وأي منظّم بطاقته معتمدة بس.');return;}
+ if(!canEditBeneficiaries()){toastError(isPRHousingOnly()?'ليدر لجنة PR له كشف التسكين بس، من غير تعديل مستفيدين.':'تعديل المستفيدين متاح للأدمن ولجنة المعلومات وليدر اللجنة الفنية بس.');return;}
  const b=(S.beneficiaries||[]).find(x=>String(x.row)===String(row));
  if(!b){toastError('المستفيد ده مش موجود.');return;}
  S.benEditingRow=b.row;
@@ -3517,7 +3553,7 @@ function editBeneficiary(row){
  const i=document.getElementById('eben-id');if(i)i.focus();
 }
 async function submitEditBeneficiary(e){e.preventDefault();
- if(!canEditBeneficiaries()){closeEditBeneficiary();toastError(isPRHousingOnly()?'ليدر لجنة PR له كشف التسكين بس، من غير تعديل مستفيدين.':'تعديل المستفيدين متاح للأدمن وأي منظّم بطاقته معتمدة بس.');return false;}
+ if(!canEditBeneficiaries()){closeEditBeneficiary();toastError(isPRHousingOnly()?'ليدر لجنة PR له كشف التسكين بس، من غير تعديل مستفيدين.':'تعديل المستفيدين متاح للأدمن ولجنة المعلومات وليدر اللجنة الفنية بس.');return false;}
  const row=S.benEditingRow;
  const old=(S.beneficiaries||[]).find(x=>String(x.row)===String(row));
  if(!old){closeEditBeneficiary();toastError('المستفيد ده مش موجود.');return false;}
@@ -3565,6 +3601,11 @@ async function askDeleteCode(kind,target,label){
  return code.trim();
 }
 async function delBeneficiary(row,btn){
+ if(!canDeleteBeneficiaries()){
+  toastError(isPRLeader()?'ليدر لجنة PR له كشف التسكين بس، من غير حذف مستفيدين.'
+   :'حذف المستفيدين للأدمن وليدر لجنة المعلومات واللي معاهم الصلاحية بس.');
+  return;
+ }
  const b=(S.beneficiaries||[]).find(x=>String(x.row)===String(row));
  if(!confirm('تحذف المستفيد '+(b?b.name:'')+' نهائياً؟ الحذف ده مش هيترجع.'))return;
  setBusy(btn,'جاري الحذف...');toastLoading('جاري الحذف...');try{await callApi('aBeneficiaryDel',{row});
@@ -4061,7 +4102,7 @@ async function delCamp(no,btn){
  catch(e){clearBusy(btn);showMsg('camp-msg',e.message);toastError(e.message);}}
 async function loadProxyOrgs(){
  if(S.proxyLoading||S.proxyOrgs)return;S.proxyLoading=true;
- try{const j=await callApi('aOrgs');S.proxyOrgs=(j.orgs||[]).filter(o=>o.active);}
+ try{const j=await callApi('aOrgs');S.proxyOrgs=(j.orgs||[]).filter(o=>o.active&&o.idStatus==='approved');}
  catch(e){S.proxyOrgs=[];}
  S.proxyLoading=false;
  if(S.admin)renderAdmin();else if(S.orgView==='report')renderOrg();
@@ -4210,7 +4251,7 @@ function tabSettings(){
  +'<div class="info-grid">'+info('الباك إند',st.gs?'Apps Script شغال ✓':'لسه مش مفعّل')+info('التخزين','شيت + درايف الكامب')
  +info('آخر مزامنة',st.last_ok?String(st.last_ok).slice(0,16).replace('T',' '):'—')+info('آخر خطأ',st.error||'—')+'</div>'
  +'<form onsubmit="return saveSettings(event)" style="margin-top:16px">'
- +'<div class="field"><label>فولدر درايف البطاقات (للاطلاع — بيتعمل تلقائياً في setup)</label><input id="set-folder" value="'+esc(st.folder||'')+'"></div>'
+ +'<div class="field"><label>فولدر درايف البطاقات (للاطلاع — بيتعمل تلقائياً في setup)</label><input id="set-folder" value="'+esc(st.folder||'')+'" readonly disabled aria-readonly="true"></div>'
  +'<div class="field"><label>الفروع (كل فرع في سطر)</label><textarea id="set-branches" rows="4" style="width:100%;border:1.5px solid var(--border);border-radius:14px;padding:12px">'+esc((st.branches||[]).join('\n'))+'</textarea></div>'
  +'<div class="btn-row"><button class="btn" id="settings-save-btn" style="flex:1">حفظ</button>'
  +'<button type="button" class="btn btn-ghost" style="flex:1" onclick="testGoogle()">اختبار الاتصال</button></div></form></div>';
@@ -4219,7 +4260,7 @@ async function saveSettings(e){e.preventDefault();
  const btn=e.submitter||document.getElementById('settings-save-btn');setBusy(btn,'جاري الحفظ...');toastLoading('جاري الحفظ...');
  try{
   const branches=val('set-branches').split(/\n/).map(x=>x.trim()).filter(Boolean);
-  const j=await post('/api/a/settings',{drive_folder:val('set-folder'),branches});
+  const j=await post('/api/a/settings',{branches});
   if(S.state)S.state.branches=(j&&j.branches)||branches;S.branches=(j&&j.branches)||branches;
   saveCache();renderAdmin();showMsg('set-msg','تم حفظ الإعدادات ✓',true);toastOk('تم حفظ الإعدادات ✓');
  }catch(err){clearBusy(btn);showMsg('set-msg',err.message);toastError(err.message);}
