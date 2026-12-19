@@ -1828,9 +1828,11 @@ async function mockApi(action,p){
   if(!String(p.idNumber||'').trim())fail('اكتب رقم ID.');
   if(!/^01\d{9}$/.test(normPhone(p.phone)))fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
   if(!String(p.branch||'').trim())fail('اكتب الفرع.');
+  const allowances=Number(p.allowances);
+  if(p.allowances===''||p.allowances==null||isNaN(allowances)||allowances<0)fail('اكتب مبلغ البدلات صح.');
   if(!Array.isArray(p.companions||[]))fail('أسماء المرافقين مش مظبوطة.');
   const fields={camp:camp.number,idNumber:String(p.idNumber).trim(),name,
-   phone:normPhone(p.phone),branch:String(p.branch).trim(),allowances:0,
+   phone:normPhone(p.phone),branch:String(p.branch).trim(),allowances,
    notes:String(p.notes||'').trim(),companions:(p.companions||[]).map(x=>String(x).trim()).filter(Boolean),
    at:new Date().toISOString().slice(0,16).replace('T',' ')};
   const ex=db.beneficiaries.find(b=>String(b.camp)===String(camp.number)&&String(b.idNumber).trim()===fields.idNumber);
@@ -4015,14 +4017,14 @@ function renderBeneficiaryForm(){
  const c=BEN.camp||{};
  app.innerHTML=topbar('🏕️ تسجيل مستفيد').replace('onclick="logout()"','onclick="beneficiaryLogout()"')
  +'<div class="card"><h3 style="margin-bottom:6px">'+esc(campTitle({number:c.number||c.no||'',label:c.label||c.desc||''}))+'</h3>'
- +'<p class="muted" style="margin-bottom:14px">املأ بيانات المستفيد'+(c.day||c.date?' · التاريخ: '+esc(c.day||c.date):'')+' ودوس تسجيل. البدل بتظبطه لجنة المعلومات أو اللجنة الفنية، مش المستفيد.</p>'
- +'<p class="muted" style="margin-bottom:14px">جلسة التسجيل صالحة لحد '+esc(new Date(Number(BEN.expiresAt)).toLocaleString('ar-EG'))+'.</p>'
+ +'<p class="muted" style="margin-bottom:14px">املأ بيانات المستفيد'+(c.day||c.date?' · التاريخ: '+esc(c.day||c.date):'')+' واكتب بدلك بنفسك ودوس تسجيل.</p>'
  +'<div class="msg" id="ben-msg"></div><form onsubmit="return submitBeneficiary(event)">'
  +'<div class="field"><label>رقم ID</label><input id="ben-id" required autocomplete="off" placeholder="رقم ID"></div>'
  +'<div class="field"><label>الاسم رباعي من واقع بطاقة الرقم القومي</label><input id="ben-name" required autocomplete="name" placeholder="الاسم رباعي"></div>'
  +'<div class="field"><label>رقم التليفون</label><input id="ben-phone" required inputmode="tel" autocomplete="tel" placeholder="01xxxxxxxxx"></div>'
  +'<div class="field"><label>الفرع</label><input id="ben-branch" required list="ben-branch-list" autocomplete="off" placeholder="مثال: سوهاج">'
  +'<datalist id="ben-branch-list">'+branchSuggestions().map(b=>'<option value="'+esc(b)+'"></option>').join('')+'</datalist></div>'
+ +'<div class="field"><label>البدلات (جنيه)</label><input id="ben-allow" required inputmode="decimal" placeholder="مثال: 500"></div>'
  +'<div class="field"><label>ملاحظات</label><textarea id="ben-notes" rows="3" placeholder="أي ملاحظات للتسكين أو غيره"></textarea></div>'
  +'<div class="field"><label>أسماء المرافقين</label><div id="ben-companions">'+companionRow('')+'</div>'
  +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="addCompanion()">➕ إضافة مرافق</button></div>'
@@ -4031,14 +4033,17 @@ function renderBeneficiaryForm(){
 async function submitBeneficiary(e){e.preventDefault();
  if(!beneficiarySessionValid()){clearBeneficiarySession();S.loginMode='beneficiary';renderLogin('جلسة المستفيد انتهت، سجّل دخول بالباسورد تاني.');return false;}
  const name=val('ben-name').trim(),phone=normPhone(val('ben-phone')),branch=val('ben-branch').trim();
+ const allowRaw=val('ben-allow').trim();
+ const allowances=Number(allowRaw.replace(/,/g,''));
  const fail=m=>{showMsg('ben-msg',m);toastError(m);return false;};
  if(!val('ben-id').trim())return fail('اكتب رقم ID.');
  if(name.split(/\s+/).filter(Boolean).length<4)return fail('اكتب الاسم رباعي من واقع بطاقة الرقم القومي.');
  if(!/^01\d{9}$/.test(phone))return fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
  if(!branch)return fail('اكتب الفرع.');
+ if(!allowRaw||isNaN(allowances)||allowances<0)return fail('اكتب مبلغ البدلات صح.');
  const companions=[...document.querySelectorAll('.ben-companion')].map(i=>i.value.trim()).filter(Boolean);
  const btn=document.getElementById('ben-submit-btn');setBusy(btn,'جاري التسجيل...');toastLoading('جاري التسجيل...');
- try{await callApi('beneficiaryRegister',{token:BEN.token,idNumber:val('ben-id').trim(),name,phone,branch,
+ try{await callApi('beneficiaryRegister',{token:BEN.token,idNumber:val('ben-id').trim(),name,phone,branch,allowances,
    notes:val('ben-notes').trim(),companions});
   S.beneficiaries=null;
   app.innerHTML=topbar('🏕️ تسجيل مستفيد').replace('onclick="logout()"','onclick="beneficiaryLogout()"')
