@@ -13,10 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="كامب 48 محافظات">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="preconnect" href="https://script.google.com" crossorigin>
-<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
-<link rel="dns-prefetch" href="https://script.google.com">
-<link rel="dns-prefetch" href="https://script.googleusercontent.com">
+<link rel="preconnect" href="https://camp48-api.camp48-info.workers.dev" crossorigin>
+<link rel="dns-prefetch" href="https://camp48-api.camp48-info.workers.dev">
 <script>(function(){try{var t=localStorage.getItem('camp48_theme');if(t!=='light'&&t!=='dark')t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='light';}})();</script>
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
@@ -715,7 +713,7 @@ function normPhone(v){
 /* ===== طبقة الاتصال: GitHub Pages + Google Apps Script (من غير سيرفر بينام) =====
    حط رابط الـ /exec بتاع الـ Web app هنا بعد النشر. لو فاضي، التطبيق بيشتغل
    في وضع تجريبي (Mock) ببيانات محلية للتجربة بس. */
-const CONFIG={apiUrl:'https://script.google.com/macros/s/AKfycbwRm4hXZteg-i7vP0LE7dn_PpJl-5x6gOPWFRAODGENSnOBAieapkjPLZ5mtIbwlYrnGg/exec'};
+const CONFIG={apiUrl:'https://camp48-api.camp48-info.workers.dev'};
 const TOKEN_KEY='camp48_token';
 let TOKEN=localStorage.getItem(TOKEN_KEY)||'';
 function setToken(t){TOKEN=t||'';if(TOKEN)localStorage.setItem(TOKEN_KEY,TOKEN);else{localStorage.removeItem(TOKEN_KEY);try{localStorage.removeItem(CACHE_KEY);}catch(e){}}}
