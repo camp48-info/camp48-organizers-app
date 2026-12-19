@@ -4374,7 +4374,7 @@ async function saveOrg(e){e.preventDefault();if(!S.admin){toastError('للأدم
  const fail=m=>{showMsg('org-msg',m);toastError(m);return false;};
  if(!b.name)return fail('اكتب الاسم رباعي.');
  if(!/^\d{14}$/.test(b.nat_id))return fail('الرقم القومي لازم يكون 14 رقم.');
- if(!/^01\d{9}$/.test(b.phone))return fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
+ if(!/^01\d{9}$/.test(b.phone))return fail('رقم التليفون مش مظبوط، اللي كتبته '+(b.phone.match(/\d/g)||[]).length+' رقم، اكتبه 11 رقم بيبدأ بـ 01.');
  if(b.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email))return fail('الإيميل الإلكتروني مش مظبوط.');
  let temp='',newCode='';
  if(!editing){temp=(document.getElementById('o-temp')?val('o-temp'):'').trim();
