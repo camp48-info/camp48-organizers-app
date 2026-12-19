@@ -855,8 +855,8 @@ async function callApi(action,payload){
    return normMe(j);
   }
   case 'forgotPassword':return rawLive('forgotPassword',{codeOrEmail:String(payload.codeOrEmail||'').trim()});
-  case 'beneficiaryLogin':{const j=await rawLive('beneficiaryLogin',{camp:String(payload.camp||'').trim(),password:payload.password,token:''});
-   return{ok:true,token:j.token,camp:normCamp(j.camp||{})};}
+  case 'beneficiaryLogin':{const j=await rawLive('beneficiaryLogin',{password:payload.password,token:''});
+   return{ok:true,token:j.token,camp:normCamp(j.camp||{}),expiresAt:j.expiresAt};}
   case 'beneficiaryRegister':return rawLive('beneficiaryRegister',Object.assign({},payload,{token:payload.token}));
   case 'beneficiariesList':{const j=await rawLive('beneficiariesList');
    return{ok:true,beneficiaries:Array.isArray(j.beneficiaries)?j.beneficiaries.map(normBeneficiary):undefined};}
@@ -1773,10 +1773,8 @@ async function mockApi(action,p){
   return{ok:true,message:'لو البيانات مطابقة للإيميل المسجل، هيوصلك باسورد مؤقت على الإيميل المسجل. لو ما وصلش، ارجع للجنة المعلومات.'};
  }
  if(action==='beneficiaryLogin'){
-  const campNo=String(p.camp||'').trim();
-  if(!campNo)fail('اكتب رقم الكامب.');
-  const camp=db.camps.find(c=>String(c.number)===campNo&&c.beneficiariesEnabled&&c.beneficiariesPassword&&String(p.password||'')===c.beneficiariesPassword);
-  if(!camp)fail('رقم الكامب أو الباسورد غير صحيح أو تسجيل المستفيدين مقفول.');
+  const camp=db.camps.find(c=>c.active&&c.beneficiariesEnabled&&c.beneficiariesPassword&&String(p.password||'')===c.beneficiariesPassword);
+  if(!camp)fail('الباسورد غير صحيح أو تسجيل المستفيدين مقفول.');
   const t='mock-ben-'+Math.random().toString(36).slice(2)+Date.now();
   const expiresAt=Date.now()+12*60*60*1000;
   db.sessions[t]={beneficiary:true,camp:camp.number,expiresAt};mockSave(db);
@@ -1784,9 +1782,9 @@ async function mockApi(action,p){
  }
  if(action==='beneficiaryRegister'){
   if(!sess||!sess.beneficiary)fail('سجّل دخول كمستفيد الأول.');
-  if(sess.expiresAt&&Date.now()>sess.expiresAt)fail('جلسة المستفيد انتهت، سجّل دخول برقم الكامب والباسورد تاني.');
+  if(sess.expiresAt&&Date.now()>sess.expiresAt)fail('جلسة المستفيد انتهت، سجّل دخول بالباسورد تاني.');
   const camp=db.camps.find(c=>String(c.number)===String(sess.camp));
-  if(!camp||!camp.beneficiariesEnabled)fail('تسجيل المستفيدين مقفول في الكامب ده.');
+  if(!camp||!camp.active||!camp.beneficiariesEnabled)fail('تسجيل المستفيدين مقفول في الكامب ده.');
   const name=String(p.name||'').trim();
   if(name.split(/\s+/).filter(Boolean).length<4)fail('اكتب الاسم رباعي من واقع بطاقة الرقم القومي.');
   if(!String(p.idNumber||'').trim())fail('اكتب رقم ID.');
@@ -2430,15 +2428,15 @@ async function boot(){
 function renderLogin(err){
  document.body.classList.add('login-mode');
  const ben=S.loginMode==='beneficiary';
- app.innerHTML=(CONFIG.apiUrl?'':'<div class="msg show msg-error" style="margin-bottom:12px">وضع تجريبي محلي — البيانات على الجهاز ده بس. أدمن: admin / Camp48@2026 · منظّم: ORG001 / temp1234 · مستفيد: كامب 48 / benef2026</div>')+'<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48 محافظات"></div>'
+ app.innerHTML=(CONFIG.apiUrl?'':'<div class="msg show msg-error" style="margin-bottom:12px">وضع تجريبي محلي — البيانات على الجهاز ده بس. أدمن: admin / Camp48@2026 · منظّم: ORG001 / temp1234 · مستفيد: benef2026</div>')+'<div class="login-photo" role="img" aria-label="صورة فريق منظّمين كامب 48 محافظات"></div>'
  +'<div class="card login-card"><div class="a3meda-logo login-logo" role="img" aria-label="إدارة أعمدة رسالة"></div>'
  +'<h2 style="text-align:center;margin-bottom:6px">أهلاً بيك يا بطل</h2><p class="muted" style="text-align:center;margin-bottom:16px">'
- +(ben?'ادخل برقم الكامب وباسورد المستفيدين اللي معاك':'ادخل بالكود والباسورد بتوعك')+'</p>'
+ +(ben?'ادخل بباسورد المستفيدين اللي معاك':'ادخل بالكود والباسورد بتوعك')+'</p>'
  +'<div class="login-tabs"><button type="button" class="'+(!ben?'active':'')+'" onclick="S.loginMode=\'org\';renderLogin()">منظّم</button>'
  +'<button type="button" class="'+(ben?'active':'')+'" onclick="S.loginMode=\'beneficiary\';renderLogin()">مستفيد</button></div>'
  +'<div class="msg" id="login-msg"></div>'
  +(ben
-  ?'<form onsubmit="return doBeneficiaryLogin(event)"><div class="field"><label>رقم الكامب</label><input id="ben-camp" required autocomplete="off" placeholder="رقم الكامب"></div>'+pwField('ben-password','باسورد المستفيدين','current-password','الباسورد')
+  ?'<form onsubmit="return doBeneficiaryLogin(event)">'+pwField('ben-password','باسورد المستفيدين','current-password','الباسورد')
    +'<button class="btn" id="ben-login-btn">دخول كمستفيد</button></form>'
    +'<p class="muted" style="text-align:center;margin-top:12px">الباسورد بيوصلك من لجنة المعلومات في الكامب.</p>'
   :'<form onsubmit="return doLogin(event)"><div class="field"><label>الكود</label><input id="code" autocomplete="username" required placeholder="الكود" value="'+esc(localStorage.getItem('camp48_code')||'')+'"></div>'
@@ -3767,7 +3765,7 @@ function saveBeneficiarySession(){try{if(BEN)localStorage.setItem('camp48_benefi
  else localStorage.removeItem('camp48_beneficiary');}catch(e){}}
 async function doBeneficiaryLogin(e){e.preventDefault();
  const btn=document.getElementById('ben-login-btn');setBusy(btn,'جاري الدخول...');
- try{const j=await callApi('beneficiaryLogin',{camp:document.getElementById('ben-camp').value.trim(),password:document.getElementById('ben-password').value});
+ try{const j=await callApi('beneficiaryLogin',{password:document.getElementById('ben-password').value});
   BEN={token:j.token,camp:j.camp,expiresAt:j.expiresAt?Number(j.expiresAt):Date.now()+BEN_SESSION_MS};saveBeneficiarySession();
   document.body.classList.remove('login-mode');renderBeneficiaryForm();
  }catch(err){clearBusy(btn);btn.textContent='دخول كمستفيد';msg('login-msg',err.message);toastError(err.message);}
@@ -3780,7 +3778,7 @@ function addCompanion(){const box=document.getElementById('ben-companions');
  const d=document.createElement('div');d.innerHTML=companionRow('');box.appendChild(d.firstChild);
  const inputs=box.querySelectorAll('.ben-companion');inputs[inputs.length-1].focus();}
 function renderBeneficiaryForm(){
- if(!beneficiarySessionValid()){clearBeneficiarySession();S.loginMode='beneficiary';renderLogin('جلسة المستفيد انتهت، سجّل دخول برقم الكامب والباسورد تاني.');return;}
+ if(!beneficiarySessionValid()){clearBeneficiarySession();S.loginMode='beneficiary';renderLogin('جلسة المستفيد انتهت، سجّل دخول بالباسورد تاني.');return;}
  document.body.classList.remove('login-mode');
  const c=BEN.camp||{};
  app.innerHTML=topbar('🏕️ تسجيل مستفيد').replace('onclick="logout()"','onclick="beneficiaryLogout()"')
@@ -3799,7 +3797,7 @@ function renderBeneficiaryForm(){
  +'<button class="btn" id="ben-submit-btn" style="margin-top:10px">تسجيل</button></form></div>';
 }
 async function submitBeneficiary(e){e.preventDefault();
- if(!beneficiarySessionValid()){clearBeneficiarySession();S.loginMode='beneficiary';renderLogin('جلسة المستفيد انتهت، سجّل دخول برقم الكامب والباسورد تاني.');return false;}
+ if(!beneficiarySessionValid()){clearBeneficiarySession();S.loginMode='beneficiary';renderLogin('جلسة المستفيد انتهت، سجّل دخول بالباسورد تاني.');return false;}
  const name=val('ben-name').trim(),phone=normPhone(val('ben-phone')),branch=val('ben-branch').trim();
  const fail=m=>{showMsg('ben-msg',m);toastError(m);return false;};
  if(!val('ben-id').trim())return fail('اكتب رقم ID.');
