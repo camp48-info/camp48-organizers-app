@@ -1736,9 +1736,10 @@ async function mockApi(action,p){
    notes:String(p.notes||'').trim(),companions:(p.companions||[]).map(x=>String(x).trim()).filter(Boolean),
    at:new Date().toISOString().slice(0,16).replace('T',' ')};
   const ex=db.beneficiaries.find(b=>String(b.camp)===String(camp.number)&&String(b.idNumber).trim()===fields.idNumber);
-  const rec=ex?Object.assign(ex,fields):Object.assign({row:db.nextId++},fields);
-  if(!ex)db.beneficiaries.push(rec);
-  mockSave(db);return{ok:true,beneficiary:Object.assign({},rec),updated:!!ex};
+  if(ex)fail('المستفيد ده مسجّل قبل كده في الكامب ده بنفس رقم ID، ومش هيتسجل تاني.');
+  const rec=Object.assign({row:db.nextId++},fields);
+  db.beneficiaries.push(rec);
+  mockSave(db);return{ok:true,beneficiary:Object.assign({},rec),updated:false};
  }
  needAuth();
  if(action==='logout'){delete db.sessions[(p&&p.token)||TOKEN];mockSave(db);return{ok:true};}
