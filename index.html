@@ -2401,6 +2401,7 @@ async function mockApi(action,p){
    if(db.camps.some(c=>String(c.number)===number))fail('فيه كامب بنفس الرقم ده أصلاً.');
    const benOn=!!p.beneficiariesEnabled,benPw=String(p.beneficiariesPassword||'').trim();
    if(benOn&&!benPw)fail('اكتب باسورد المستفيدين عشان تفتح إضافة المستفيدين.');
+   if(benPw&&benPw.length<4)fail('باسورد المستفيدين الجديد لازم يكون 4 حروف أو أرقام على الأقل.');
    db.camps.push({id:db.nextId++,number,label:String(p.label||''),day:String(p.day||''),active:1,
     beneficiariesEnabled:benOn,beneficiariesPassword:benPw});
    mockSave(db);return{ok:true,camps:db.camps.map(mockCampView)};
@@ -2419,12 +2420,14 @@ async function mockApi(action,p){
     if(p.beneficiariesEnabled!==undefined){
      const benPw=String(p.beneficiariesPassword||'').trim();
      if(p.beneficiariesEnabled&&!benPw&&!c.beneficiariesPassword)fail('اكتب باسورد المستفيدين عشان تفتح إضافة المستفيدين.');
+     if(benPw&&benPw!==c.beneficiariesPassword&&benPw.length<4)fail('باسورد المستفيدين الجديد لازم يكون 4 حروف أو أرقام على الأقل.');
      const revokeBen=!p.beneficiariesEnabled||(benPw&&benPw!==c.beneficiariesPassword);
      c.beneficiariesEnabled=!!p.beneficiariesEnabled;
      if(benPw)c.beneficiariesPassword=benPw;
      if(revokeBen)Object.keys(db.sessions).forEach(t=>{if(db.sessions[t].beneficiary&&String(db.sessions[t].camp)===String(c.number))delete db.sessions[t];});
     }else if(String(p.beneficiariesPassword||'').trim()){
      const benPw2=String(p.beneficiariesPassword).trim();
+     if(benPw2!==c.beneficiariesPassword&&benPw2.length<4)fail('باسورد المستفيدين الجديد لازم يكون 4 حروف أو أرقام على الأقل.');
      if(benPw2!==c.beneficiariesPassword)Object.keys(db.sessions).forEach(t=>{if(db.sessions[t].beneficiary&&String(db.sessions[t].camp)===String(c.number))delete db.sessions[t];});
      c.beneficiariesPassword=benPw2;
     }
@@ -4830,10 +4833,14 @@ async function addCamp(e){e.preventDefault();if(!canManageCamps()){toastError('�
  if(benOn&&!benPw&&!(editing&&editing.hasBeneficiariesPassword)){
   showMsg('camp-msg','اكتب باسورد المستفيدين عشان تفتح إضافة المستفيدين.');
   toastError('اكتب باسورد المستفيدين.');document.getElementById('c-ben-pw').focus();return false;}
+ if(benPw&&benPw.length<4){
+  showMsg('camp-msg','باسورد المستفيدين الجديد لازم يكون 4 حروف أو أرقام على الأقل.');
+  toastError('باسورد المستفيدين الجديد قصير.');document.getElementById('c-ben-pw').focus();return false;}
  const btn=e.submitter||document.getElementById('camp-save-btn');setBusy(btn,'جاري الحفظ...');toastLoading('جاري الحفظ...');
  try{
-  const body={number:val('c-number').trim(),label:val('c-label').trim(),day:val('c-day'),
-   beneficiariesEnabled:benOn};
+  const body={number:val('c-number').trim(),label:val('c-label').trim(),day:val('c-day')};
+  /* ما نبعتش فتح/قفل المستفيدين لو ما اتغيرش، عشان السيرفر ما يشيكش على الباسورد القديم */
+  if(!editing||benOn!==!!editing.beneficiariesEnabled)body.beneficiariesEnabled=benOn;
   if(benPw)body.beneficiariesPassword=benPw;
   const j=editing?await post('/api/a/camp/upd',Object.assign({id:editing.id},body))
    :await post('/api/a/camp',body);
