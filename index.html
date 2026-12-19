@@ -860,7 +860,7 @@ async function callApi(action,payload){
   case 'beneficiariesList':{const j=await rawLive('beneficiariesList');
    return{ok:true,beneficiaries:Array.isArray(j.beneficiaries)?j.beneficiaries.map(normBeneficiary):undefined};}
   case 'benEvalList':{const j=await rawLive('benEvalList');
-   const ev=j.evals||j.benEvals;
+   const ev=j.evals||j.benEvals||j.evaluations;
    return{ok:true,evals:Array.isArray(ev)?ev.map(normBenEval):undefined,
     camps:Array.isArray(j.camps)?j.camps.map(normCamp):undefined,
     orgs:Array.isArray(j.orgs||j.members)?(j.orgs||j.members).map(normOrg):undefined};}
