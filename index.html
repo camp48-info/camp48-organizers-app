@@ -783,10 +783,13 @@ function normOrg(o){o=o||{};const meta=ORG_META[o.code]||{};
  const hasPw=o.has_password!=null?truthy(o.has_password):(o.hasPassword!=null?truthy(o.hasPassword):(meta.has_password!=null?meta.has_password:true));
  const mustCh=o.must_change_password!=null?!!o.must_change_password:(o.mustChange!=null?!!o.mustChange:(meta.must_change_password!=null?meta.must_change_password:null));
  if(o.code)ORG_META[o.code]={att_count:attCount,has_password:hasPw,must_change_password:mustCh};
+ /* ردود الجرد وقائمة المنظّمين لليدر ما فيهاش idStatus، بس فيها canViewInventory
+    ودي في الباك إند معناها نشط وبطاقته معتمدة، فنستنتج الاعتماد منها */
+ const canViewInv=o.canViewInventory!=null?truthy(o.canViewInventory):undefined;
  return{id:orgId(o.code),code:o.code,name:o.name,committee:o.committee,committee_role:o.role,
  nat_id:o.nationalId!=null?o.nationalId:(o.nat_id||''),phone:normPhone(o.phone),email:o.email||'',front_file:truthy(o.hasFront!=null?o.hasFront:o.front_file)?'1':'',back_file:truthy(o.hasBack!=null?o.hasBack:o.back_file)?'1':'',
  active:(o.active===undefined||o.active===null||truthy(o.active))?1:0,att_count:attCount,has_password:hasPw,must_change_password:mustCh,
- idStatus:o.idStatus||'none',idNote:o.idNote||'',canDeleteBeneficiaries:truthy(o.canDeleteBeneficiaries),canInventory:truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm),canBenEval:truthy(o.canBenEval!=null?o.canBenEval:o.benEvalPerm),
+ idStatus:o.idStatus||(canViewInv?'approved':'none'),idNote:o.idNote||'',canViewInventory:canViewInv,canDeleteBeneficiaries:truthy(o.canDeleteBeneficiaries),canInventory:truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm),canBenEval:truthy(o.canBenEval!=null?o.canBenEval:o.benEvalPerm),
  attendedCamps:Array.isArray(o.attendedCamps)?o.attendedCamps.map(String):undefined};}
 function normEntry(e){return{id:e.row,camp_id:String(e.camp),camp_no:String(e.camp),code:e.code,name:e.name,
  committee:e.committee,committee_role:e.role,branch:e.branch,phone:normPhone(e.phone),
@@ -3047,8 +3050,8 @@ async function loadInventory(){
    if(!(j.camps&&j.camps.length)&&(prev.camps&&prev.camps.length))S.invData.camps=prev.camps;
   }
   const permCommittee=S.admin?S.invCommittee:((S.user&&S.user.committee)||S.invCommittee);
-  const hasPermMembers=(S.invData.members||[]).some(o=>o.active&&o.committee===permCommittee
-   &&(!S.user||o.code!==S.user.code));
+  const hasPermMembers=(S.invData.members||[]).some(o=>o.active&&(o.idStatus==='approved'||o.canInventory)
+   &&o.committee===permCommittee&&(!S.user||o.code!==S.user.code));
   if((S.admin||isLeader())&&!hasPermMembers){
    try{const jj=await callApi('aOrgs');
     let orgs=jj.orgs||[];
@@ -3136,9 +3139,14 @@ function invPermSection(){
  let html='<div class="card"><h3 style="margin-bottom:6px">📦 صلاحية جرد اللجنة</h3>'
   +'<p class="muted" style="margin-bottom:12px">الليدر يقدر يدي صلاحية الجرد لأي حد من منظّمين لجنته أو يسحبها منه.</p>'
   +'<div class="msg" id="inv-perm-msg"></div>';
- if(!members.length)return html+(S.invMembersError
+ if(!members.length){
+  const pendingMembers=((S.invData&&S.invData.members)||[])
+   .some(o=>o.active&&o.committee===permCommittee&&(!S.user||o.code!==S.user.code));
+  return html+(S.invMembersError
   ?'<div class="empty">مش قادر أحمّل أعضاء اللجنة دلوقتي.</div><button class="btn btn-ghost" onclick="S.invData=null;loadInventory()">حاول تاني</button></div>'
-  :'<div class="empty">مافيش أعضاء تانيين في اللجنة دي لسه.</div></div>');
+  :pendingMembers
+   ?'<div class="empty">في أعضاء في اللجنة بس بطايقهم لسه ما اتعتمدتش، وصلاحية الجرد بتتدي بعد اعتماد البطاقة من ليدر لجنة المعلومات.</div></div>'
+   :'<div class="empty">مافيش أعضاء تانيين في اللجنة دي لسه.</div></div>');}
  html+=members.map(o=>'<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)
   +(o.canInventory?' <span class="badge-role badge-open">📦 صلاحية الجرد</span>':'')
   +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')+'</div>'
