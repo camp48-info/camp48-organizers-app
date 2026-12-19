@@ -647,7 +647,7 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:'',proxyError:''};}
+function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:'',proxyError:'',restaurantCounts:null,restaurantCountsLoading:false,restaurantCountsError:'',restaurantCountsCamp:''};}
 let S=freshState();
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -757,6 +757,27 @@ function normCamp(c){return{id:String(c.no!=null?c.no:c.number),number:String(c.
 function normBeneficiary(b){return{row:b.row,camp:String(b.camp),idNumber:String(b.idNumber||''),name:b.name||'',
  phone:normPhone(b.phone),branch:b.branch||'',allowances:Number(b.allowances||0),notes:b.notes||'',
  companions:Array.isArray(b.companions)?b.companions:(b.companions?String(b.companions).split(/[\n،,]/).map(x=>x.trim()).filter(Boolean):[]),at:b.at||''};}
+/* أعداد ليدر المطعم: action counts بترجع كامب واحد
+   {ok,camp,beneficiaries,companions,organizers,total}، أرقام مجمعة بس */
+function normRestaurantCounts(j,requestedCamp){
+ j=j||{};
+ let r=j;
+ if(Array.isArray(j.counts))
+  r=j.counts.find(x=>String(x&&(x.camp!=null?x.camp:x.campNo))===String(requestedCamp||''))
+   ||j.counts[j.counts.length-1]||{};
+ else if(j.counts&&typeof j.counts==='object')r=j.counts;
+ else if(j.restaurantCounts&&typeof j.restaurantCounts==='object')r=j.restaurantCounts;
+ const pick=(keys)=>{for(const k of keys){if(r&&r[k]!=null&&r[k]!=='')return Math.max(0,Number(r[k])||0);}return 0;};
+ const campRaw=r.camp!=null?r.camp:(r.campNo!=null?r.campNo:(r.campNumber!=null?r.campNumber:r.number));
+ const camp=String(campRaw&&typeof campRaw==='object'
+  ?(campRaw.no!=null?campRaw.no:(campRaw.number!=null?campRaw.number:(campRaw.id!=null?campRaw.id:'')))
+  :(campRaw!=null&&campRaw!==''?campRaw:(requestedCamp||'')));
+ const beneficiaries=pick(['beneficiaries','beneficiariesCount','beneficiaryCount']);
+ const companions=pick(['companions','companionsCount','companionCount']);
+ const organizers=pick(['organizers','organizersCount','organizerCount','attendanceCount']);
+ const total=r.total!=null&&r.total!==''?pick(['total']):beneficiaries+companions+organizers;
+ return{ok:true,camp,beneficiaries,companions,organizers,total};
+}
 function normOrg(o){o=o||{};const meta=ORG_META[o.code]||{};
  const attCount=o.att_count!=null?Number(o.att_count):(meta.att_count!=null?meta.att_count:0);
  const hasPw=o.has_password!=null?truthy(o.has_password):(o.hasPassword!=null?truthy(o.hasPassword):(meta.has_password!=null?meta.has_password:true));
@@ -859,6 +880,8 @@ async function callApi(action,payload){
   case 'beneficiaryRegister':return rawLive('beneficiaryRegister',Object.assign({},payload,{token:payload.token}));
   case 'beneficiariesList':{const j=await rawLive('beneficiariesList');
    return{ok:true,beneficiaries:Array.isArray(j.beneficiaries)?j.beneficiaries.map(normBeneficiary):undefined};}
+  case 'counts':{const camp=String(payload.camp||payload.campNo||'').trim();
+   return normRestaurantCounts(await rawLive('counts',camp?{camp,campNo:camp}:{}),camp);}
   case 'benEvalList':{const j=await rawLive('benEvalList');
    const ev=j.evals||j.benEvals||j.evaluations;
    return{ok:true,evals:Array.isArray(ev)?ev.map(normBenEval):undefined,
@@ -1627,7 +1650,9 @@ function mockSeed(){
    {id:12,code:'ORG011',name:'دينا وليد حسن علي',committee:'لجنة PR',committee_role:'ليدر لجنة',
     nat_id:'30611121234567',phone:'01099998888',email:'dina@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'pr2026pass',mustChange:false,active:1},
    {id:13,code:'ORG012',name:'طارق سامي حسن علي',committee:'لجنة PR',committee_role:'عضو لجنة',
-    nat_id:'30712121234568',phone:'01199998888',email:'tarek@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'prmember26',mustChange:false,active:1}
+    nat_id:'30712121234568',phone:'01199998888',email:'tarek@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'prmember26',mustChange:false,active:1},
+   {id:14,code:'ORG013',name:'وائل شعبان خلف عبد الرحمن',committee:'لجنة المطعم',committee_role:'ليدر لجنة',
+    nat_id:'30813131234569',phone:'01077776666',email:'wael@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'restaurant2026',mustChange:false,active:1}
   ],
   inventories:[
    {camp:'48',committee:'لجنة الخدمات',items:[{item:'كراسي',count:120},{item:'ترابيزات',count:15}],
@@ -2016,6 +2041,27 @@ async function mockApi(action,p){
     return{row:b.row,camp:b.camp,idNumber:b.idNumber,name:b.name};
    });
    return{ok:true,beneficiaries:list};
+  }
+  case 'counts':{
+   const viewer=myOrg();
+   if(!viewer||viewer.idStatus!=='approved'||viewer.committee!=='لجنة المطعم'
+    ||!/ليدر/.test(viewer.committee_role||''))
+    fail('أعداد المستفيدين والمرافقين والمنظّمين لليدر لجنة المطعم بس، بعد اعتماد البطاقة.');
+   const requested=String(p.camp||p.campNo||p.campNumber||'').trim();
+   const campObj=requested
+    ?(db.camps||[]).find(c=>String(c.number)===requested)
+    :(db.camps||[])[(db.camps||[]).length-1];
+   if(requested&&!campObj)fail('الكامب ده مش موجود.');
+   if(!campObj)return{ok:true,camp:'',beneficiaries:0,companions:0,organizers:0,total:0};
+   const campNo=String(campObj.number);
+   const bens=(db.beneficiaries||[]).filter(b=>String(b.camp)===campNo);
+   const beneficiaries=bens.length;
+   const companions=bens.reduce((sum,b)=>sum+(Array.isArray(b.companions)?b.companions.length:0),0);
+   const organizers=new Set((db.entries||[])
+    .filter(e=>String(e.camp_no!=null?e.camp_no:e.camp_id)===campNo)
+    .map(e=>String(e.code||'')).filter(Boolean)).size;
+   return{ok:true,camp:campNo,beneficiaries,companions,organizers,
+    total:beneficiaries+companions+organizers};
   }
   case 'benEvalList':case 'benEvalSave':case 'setBenEvalPerm':{
    const viewer=myOrg();
@@ -2609,6 +2655,12 @@ function isPRLeader(u){
  if(!u||u.idStatus!=='approved')return false;
  return u.committee==='لجنة PR'&&/ليدر/.test(u.committee_role||u.role||'');
 }
+/* ليدر لجنة المطعم: أعداد مجمعة بس في التقارير، من غير أسماء أو تليفونات */
+function isRestaurantLeader(u){
+ u=u||S.user;
+ if(!u||u.idStatus!=='approved')return false;
+ return u.committee==='لجنة المطعم'&&/ليدر/.test(u.committee_role||u.role||'');
+}
 function canSeeBeneficiaries(u){return canSeeAllowancesReport(u)||isPRLeader(u);}
 function isPRHousingOnly(){return !S.admin&&isPRLeader()&&!canSeeAllowancesReport();}
 function idStatusBadge(st){
@@ -2735,6 +2787,85 @@ function idBox(side,label,file){
  +'<label class="btn btn-ghost btn-sm" style="cursor:pointer">'+(done?'استبدال الصورة':'رفع صورة')
  +'<input type="file" accept="image/*" class="hidden" onchange="uploadId(\''+side+'\',this)"></label></div>';
 }
+let restaurantCountsSeq=0,restaurantCountsLoadQueued=false;
+function restaurantCountsCamps(){
+ const campMap=new Map();
+ (S.camps||[]).forEach(c=>{
+  const no=String(c.number!=null?c.number:(c.id!=null?c.id:''));
+  if(no&&!campMap.has(no))campMap.set(no,c);
+ });
+ [S.restaurantCountsCamp,S.restaurantCounts&&S.restaurantCounts.camp].forEach(no=>{
+  if(no&&!campMap.has(String(no)))
+   campMap.set(String(no),{id:String(no),number:String(no),label:''});
+ });
+ return [...campMap.values()].sort((a,b)=>(Number(a.number)||0)-(Number(b.number)||0)
+  ||String(a.number).localeCompare(String(b.number),'ar'));
+}
+async function loadRestaurantCounts(){
+ if(!isRestaurantLeader())return;
+ const camps=restaurantCountsCamps();
+ let camp=String(S.restaurantCountsCamp||'').trim();
+ if(!camp&&camps.length)camp=String(camps[camps.length-1].number);
+ if(camp)S.restaurantCountsCamp=camp;
+ const seq=++restaurantCountsSeq;
+ S.restaurantCountsLoading=true;S.restaurantCountsError='';
+ try{const j=await callApi('counts',{camp});
+  if(seq!==restaurantCountsSeq)return;
+  if(j&&['beneficiaries','companions','organizers','total'].every(k=>j[k]!=null&&!isNaN(Number(j[k])))){
+   S.restaurantCounts=j;
+   if(j.camp)S.restaurantCountsCamp=String(j.camp);
+  }else S.restaurantCountsError='الرد رجع ناقص، جرّب تاني.';}
+ catch(e){if(seq===restaurantCountsSeq)
+  S.restaurantCountsError=e.message||'مش قادر أحمّل الأعداد دلوقتي.';}
+ if(seq===restaurantCountsSeq){
+  S.restaurantCountsLoading=false;
+  if(S.orgView==='reports')renderOrg();
+ }
+}
+function selectRestaurantCountsCamp(value){
+ S.restaurantCountsCamp=String(value||'');
+ S.restaurantCountsError='';
+ loadRestaurantCounts();
+ renderOrg();
+}
+function restaurantCountsSection(){
+ if(!isRestaurantLeader())return '';
+ const camps=restaurantCountsCamps();
+ const data=S.restaurantCounts||null;
+ const selected=camps.some(c=>String(c.number)===String(S.restaurantCountsCamp))
+  ?String(S.restaurantCountsCamp)
+  :(data&&data.camp?String(data.camp)
+   :(camps.length?String(camps[camps.length-1].number):''));
+ const hasSelectedData=!!(data&&String(data.camp||'')===selected);
+ if(!hasSelectedData&&!S.restaurantCountsLoading&&!S.restaurantCountsError
+  &&!restaurantCountsLoadQueued){
+  restaurantCountsLoadQueued=true;
+  setTimeout(()=>{restaurantCountsLoadQueued=false;loadRestaurantCounts();},0);
+ }
+ let html='<div class="card"><h3 style="margin-bottom:6px">🍽️ أعداد الكامب</h3>'
+  +'<p class="muted" style="margin-bottom:12px">أعداد مجمعة بس لليدر لجنة المطعم، من غير أسماء ولا أرقام تليفون. عدد المنظّمين هو اللي مسجلين حضورهم في الكامب.</p>'
+  +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:12px" onclick="S.restaurantCountsError=\'\';loadRestaurantCounts();renderOrg()">🔄 تحديث الأعداد</button>';
+ if(S.restaurantCountsError)
+  html+='<div class="msg show msg-error">'+esc(S.restaurantCountsError)+'</div>';
+ if(camps.length)
+  html+='<div class="field"><label>الكامب</label><select onchange="selectRestaurantCountsCamp(this.value)">'
+   +camps.map(c=>'<option value="'+esc(c.number)+'" '+(String(c.number)===selected?'selected':'')+'>'+esc(campTitle(c))+'</option>').join('')
+   +'</select></div>';
+ if(!hasSelectedData){
+  if(S.restaurantCountsError)return html+'</div>';
+  if(!camps.length&&!S.restaurantCountsLoading)
+   return html+'<div class="empty">مافيش كامبات لسه.</div></div>';
+  return html+'<div class="loading-box"><span class="spinner"></span>جاري تحميل الأعداد...</div></div>';
+ }
+ const stat=(cls,n,label)=>'<div class="stat '+cls+'"><div class="n">'+Number(n||0).toLocaleString('ar-EG')+'</div><div class="l">'+label+'</div></div>';
+ html+='<div class="stats" style="grid-template-columns:repeat(2,1fr)">'
+  +stat('s1',data.beneficiaries,'عدد المستفيدين')
+  +stat('s2',data.companions,'عدد المرافقين')
+  +stat('s3',data.organizers,'عدد المنظّمين')
+  +stat('s1',data.total,'الإجمالي')
+  +'</div></div>';
+ return html;
+}
 function reportsSection(){
  if(!S.admin&&!idApproved())
   return '<div class="card"><div class="empty">التقارير بتتفتح بعد اعتماد البطاقة من لجنة المعلومات.</div></div>';
@@ -2754,7 +2885,7 @@ function reportsSection(){
   if(isLeader()||isHrFollower())html+=card('⭐','تقييمات الكامب',isLeader()?'تقييم أعضاء لجنتك والتقييمات المفتوحة ليك':'تقارير تقييمات اللجان اللي بتتابعها',"S.orgView='evals';renderOrg()");
   if(canBenEval())html+=card('⭐','تقييمات المستفيدين',canSeeBenEvalReports()?'تقييم المستفيدين وتقارير كل اللجان مجمعة باللجنة والكامب':'تقييم مستفيدين الكامب ببنود مفتوحة من اختيارك',"S.orgView='benevals';renderOrg()");
  }
- return html+'</div>';
+ return (S.admin?'':restaurantCountsSection())+html+'</div>';
 }
 function renderOrg(){
  const u=S.user;
