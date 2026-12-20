@@ -3722,11 +3722,36 @@ function benEvalSyncCamp(){
   S.benEvalId='';S.benEvalRows=null;S.benEvalNotes='';S.benEvalSavedKey='';
  }
 }
+/* تطبيع البحث العربي: أرقام عربية/فارسية لأرقام إنجليزية، وتوحيد الهمزات
+   والتاء المربوطة والألف المقصورة، وشيل التشكيل والتطويل، عشان البحث
+   بالاسم أو رقم ID يلاقي المستفيد مهما اتكتبت الصيغة */
+function benEvalSearchNorm(v){
+ return String(v==null?'':v)
+  .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+  .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+  .replace(/[ً-ٰٟـ]/g,'')
+  .replace(/[إأآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
+  .replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+  .toLowerCase().replace(/\s+/g,' ').trim();
+}
 function benEvalBeneficiaries(){
- const q=S.benEvalSearch.trim().toLowerCase();
- return (S.beneficiaries||[]).filter(b=>String(b.camp)===String(S.benEvalCamp)
-  &&(!q||(b.name+' '+b.idNumber).toLowerCase().includes(q)))
-  .slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
+ const q=benEvalSearchNorm(S.benEvalSearch);
+ const tokens=q?q.split(' '):[];
+ const qDigits=q.replace(/\D/g,'');
+ return (S.beneficiaries||[]).filter(b=>{
+  if(String(b.camp)!==String(S.benEvalCamp))return false;
+  if(!tokens.length)return true;
+  const hay=benEvalSearchNorm(b.name+' '+b.idNumber);
+  /* كل كلمة مكتوبة لازم تتلاقى، بأي ترتيب (الاسم الأول والأخير بس مثلاً) */
+  if(tokens.every(t=>hay.includes(t)))return true;
+  /* بحث برقم ID: تجاهل الشرط والمسافات والأصفار اللي في الأول */
+  if(qDigits){
+   const idDigits=String(b.idNumber||'').replace(/[٠-٩۰-۹]/g,d=>benEvalSearchNorm(d)).replace(/\D/g,'');
+   if(idDigits&&(idDigits.includes(qDigits)
+    ||idDigits.replace(/^0+/,'')===qDigits.replace(/^0+/,'')))return true;
+  }
+  return false;
+ }).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar'));
 }
 function benEvalSelected(){
  return (S.beneficiaries||[]).find(b=>String(b.camp)===String(S.benEvalCamp)
