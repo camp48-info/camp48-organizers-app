@@ -511,6 +511,11 @@ textarea{font-family:inherit;font-size:15px}
 .eval-notes{width:100%;border:1.5px solid var(--border);border-radius:14px;padding:11px 12px;font-family:inherit;font-size:15px;box-sizing:border-box;background:var(--input-bg);color:var(--text)}
 .eval-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:14px}
 .eval-sum .info-item{text-align:center}
+.hr-follower-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center;margin-bottom:10px}
+.hr-follower-row .committee-name{font-weight:900}
+.hr-follower-row select{width:100%;min-width:0;min-height:50px;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--input-bg);color:var(--text);font-family:inherit;box-sizing:border-box}
+.hr-follower-row select:focus{outline:none;border-color:var(--green);background:var(--input-focus-bg);box-shadow:0 0 0 4px rgba(138,168,75,.18)}
+.hr-follower-head{font-size:13.5px;font-weight:800;color:var(--charcoal-soft);margin-bottom:8px}
 /* ---------- تقييمات المستفيدين ---------- */
 .beneval-row{display:grid;grid-template-columns:1fr 230px 44px;gap:8px;margin-bottom:8px;align-items:center}
 .beneval-row input{width:100%}
@@ -790,6 +795,7 @@ function normOrg(o){o=o||{};const meta=ORG_META[o.code]||{};
  nat_id:o.nationalId!=null?o.nationalId:(o.nat_id||''),phone:normPhone(o.phone),email:o.email||'',front_file:truthy(o.hasFront!=null?o.hasFront:o.front_file)?'1':'',back_file:truthy(o.hasBack!=null?o.hasBack:o.back_file)?'1':'',
  active:(o.active===undefined||o.active===null||truthy(o.active))?1:0,att_count:attCount,has_password:hasPw,must_change_password:mustCh,
  idStatus:o.idStatus||(canViewInv?'approved':'none'),idNote:o.idNote||'',canViewInventory:canViewInv,canDeleteBeneficiaries:truthy(o.canDeleteBeneficiaries),canInventory:truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm),canBenEval:truthy(o.canBenEval!=null?o.canBenEval:o.benEvalPerm),canHousing:truthy(o.canHousing!=null?o.canHousing:o.housingPerm),
+ hrFollows:Array.isArray(o.hrFollows)?o.hrFollows.map(String):undefined,
  attendedCamps:Array.isArray(o.attendedCamps)?o.attendedCamps.map(String):undefined};}
 function normEntry(e){return{id:e.row,camp_id:String(e.camp),camp_no:String(e.camp),code:e.code,name:e.name,
  committee:e.committee,committee_role:e.role,branch:e.branch,phone:normPhone(e.phone),
@@ -1039,6 +1045,7 @@ async function callApi(action,payload){
    return Object.assign({},j,{
     camps:Array.isArray(j.camps)?j.camps.map(normCamp):undefined,
     members:Array.isArray(j.members)?j.members.map(normOrg):undefined,
+    hrMembers:Array.isArray(j.hrMembers)?j.hrMembers.map(normOrg):undefined,
     evals:Array.isArray(j.evals)?j.evals:undefined,
     hrEvals:Array.isArray(j.hrEvals)?j.hrEvals:undefined,canSeeHr:!!j.canSeeHr});}
   case 'evalSave':return rawLive('evalSave',{camp:String(payload.camp),code:payload.code,
@@ -1937,6 +1944,8 @@ async function mockApi(action,p){
     evals:isHR?db.evals:db.evals.filter(e=>e.leaderCode===me.code),
     hrEvals:canSeeHr?db.evals.filter(e=>e.sentTechnical):[],canSeeHr,camps,
     criteriaByCommittee:db.criteriaByCommittee||{},
+    hrFollowers:isHR?(db.hrFollowers||{}):undefined,
+    hrMembers:isHR?db.orgs.filter(o=>o.active&&o.committee==='لجنة HR'&&o.idStatus==='approved').map(memberView):undefined,
     lateEvaluations:isHR?mockLateEvaluations(db):mockLateEvaluations(db,[me.committee]),
     evalOverdue:overdue,evalDeadline:deadlineCamp?{deadline:deadlineCamp}:null};
   }
@@ -1983,7 +1992,10 @@ async function mockApi(action,p){
    return{ok:true,committee:p.committee,criteria};
   }
   case 'evalFollowerSave':{
-   if(!sess.admin)fail('تعيين متابع HR للأدمن بس.');
+   const followerMe=myOrg();
+   const followerHrLeader=!!(followerMe&&followerMe.active&&followerMe.idStatus==='approved'
+    &&followerMe.committee==='لجنة HR'&&/ليدر/.test(followerMe.committee_role||''));
+   if(!sess.admin&&!followerHrLeader)fail('تعيين متابع HR للأدمن وليدر HR بس.');
    if(COMMITTEES.indexOf(p.committee)<0)fail('اختار اللجنة من القائمة.');
    const code=String(p.code||'').trim();
    if(code){const target=db.orgs.find(o=>o.code===code&&o.active);
@@ -3372,6 +3384,8 @@ async function loadEval(){
   S.evalData=Object.assign({},prev,j,{
    camps:Array.isArray(j.camps)?j.camps:(prev.camps||[]),
    members:Array.isArray(j.members)?j.members:(prev.members||[]),
+   hrMembers:Array.isArray(j.hrMembers)?j.hrMembers:(prev.hrMembers||[]),
+   hrFollowers:(j.hrFollowers&&typeof j.hrFollowers==='object')?j.hrFollowers:(prev.hrFollowers||{}),
    evals:Array.isArray(j.evals)?j.evals:(prev.evals||[]),
    hrEvals:Array.isArray(j.hrEvals)?j.hrEvals:(prev.hrEvals||[]),
    lateEvaluations:Array.isArray(j.lateEvaluations)?j.lateEvaluations:(prev.lateEvaluations||[]),
@@ -3581,6 +3595,71 @@ async function saveEvalFollower(btn){
   toastOk('تم حفظ متابع HR لـ'+S.evalCritCommittee+' ✓');
  }catch(e){clearBusy(btn);btn.textContent='حفظ متابع '+S.evalCritCommittee;toastError(e.message);}
 }
+function hrFollowerCandidates(){
+ const d=S.evalData||{};
+ const pool=[].concat((d.hrMembers&&d.hrMembers.length)?d.hrMembers:(d.members||[]),S.user?[S.user]:[]);
+ const seen=new Set(),out=[];
+ pool.forEach(o=>{if(!o||!o.code||seen.has(o.code))return;
+  const isSelf=!!(S.user&&o.code===S.user.code);
+  if(o.committee&&o.committee!=='لجنة HR'&&!isSelf)return;
+  if(o.active===0||o.active===false)return;
+  if(!isSelf&&(o.idStatus==='pending'||o.idStatus==='rejected'))return;
+  seen.add(o.code);out.push(o);});
+ return out.sort((a,b)=>((S.user&&b.code===S.user.code)-(S.user&&a.code===S.user.code))
+  ||String(a.name||a.code).localeCompare(String(b.name||b.code),'ar'));
+}
+function currentHrFollowers(candidates){
+ const d=S.evalData||{};
+ const out=Object.assign({},d.hrFollowers||{});
+ if(!Object.keys(out).length)
+  (candidates||[]).concat(S.user?[S.user]:[]).forEach(o=>{
+   (o.hrFollows||[]).forEach(c=>{if(!out[c])out[c]=o.code;});});
+ return out;
+}
+function hrFollowersSection(){
+ if(!isHrLeader())return '';
+ const candidates=hrFollowerCandidates();
+ const current=currentHrFollowers(candidates);
+ const rows=COMMITTEES.map(c=>{
+  const cur=current[c]||'';
+  const curMissing=cur&&!candidates.some(o=>o.code===cur);
+  return '<div class="hr-follower-row"><div class="committee-name">'+dot(c)+esc(c)+'</div>'
+   +'<select class="hr-follower-select" data-committee="'+esc(c)+'" aria-label="متابع '+esc(c)+'">'
+   +'<option value="">من غير متابع</option>'
+   +(curMissing?'<option value="'+esc(cur)+'" selected>'+esc(cur)+' (المتابع الحالي)</option>':'')
+   +candidates.map(o=>'<option value="'+esc(o.code)+'" '+(o.code===cur?'selected':'')+'>'
+     +esc(o.name||o.code)+' ('+esc(o.code)+')'+(S.user&&o.code===S.user.code?' — ليدر HR':'')+'</option>').join('')
+   +'</select></div>';}).join('');
+ return '<div class="card"><h3 style="margin-bottom:6px">👀 متابعة اللجان</h3>'
+  +'<p class="muted" style="margin-bottom:12px">سكّن فريقك في متابعة اللجان: اختار متابع كل لجنة من فريق HR، وهيشوف متأخرين وتقارير تقييمات لجنته بس، وكله في الآخر عندك.</p>'
+  +(candidates.length<=1?'<div class="msg show" style="margin-bottom:12px">مافيش أعضاء HR معتمدين تانيين ظاهرين لسه، أول ما بطايقهم تتعتمد هيظهروا في الاختيارات.</div>':'')
+  +'<div class="hr-follower-row hr-follower-head"><div>اللجنة</div><div>المتابع</div></div>'
+  +rows
+  +'<button type="button" class="btn" onclick="saveHrFollowers(this)">حفظ متابعين اللجان</button></div>';
+}
+async function saveHrFollowers(btn){
+ if(!isHrLeader()){toastError('متابعة اللجان لليدر HR بس.');return;}
+ const current=currentHrFollowers(hrFollowerCandidates());
+ const changes=[...document.querySelectorAll('.hr-follower-select')]
+  .map(sel=>({committee:sel.dataset.committee,code:sel.value}))
+  .filter(x=>String(current[x.committee]||'')!==String(x.code||''));
+ if(!changes.length){toastOk('مافيش تغيير في متابعين اللجان.');return;}
+ setBusy(btn,'جاري الحفظ...');toastLoading('جاري حفظ متابعين اللجان...');
+ let saved=0;
+ try{
+  for(const ch of changes){
+   const j=await callApi('evalFollowerSave',ch);
+   if(!S.evalData.hrFollowers)S.evalData.hrFollowers={};
+   const code=j.code!==undefined?j.code:ch.code;
+   if(code)S.evalData.hrFollowers[ch.committee]=code;
+   else delete S.evalData.hrFollowers[ch.committee];
+   if(j.hrFollowers&&typeof j.hrFollowers==='object')S.evalData.hrFollowers=j.hrFollowers;
+   saved++;
+  }
+  renderOrg();toastOk('تم حفظ متابعين اللجان ✓');
+ }catch(e){clearBusy(btn);
+  toastError((saved?'اتحفظ '+saved+' من '+changes.length+'، وبعدين وقف الحفظ: ':'')+e.message);}
+}
 function evalSection(){
  if(!S.admin&&!isLeader()&&!isHrFollower())
   return '<div class="card"><div class="empty">تقييمات الكامب لليدر اللجنة ومتابع HR بس، بعد اعتماد البطاقة.</div></div>';
@@ -3589,7 +3668,7 @@ function evalSection(){
   +'<button class="btn" onclick="S.evalError=\'\';loadEval()">حاول تاني</button></div>';
  if(!S.evalData){setTimeout(loadEval,0);
   return '<div class="card"><div class="loading-box"><span class="spinner"></span>جاري التحميل...</div></div>';}
- const d=S.evalData;let html='<div class="msg" id="eval-msg"></div><button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:12px" onclick="loadEval()">🔄 تحديث التقييمات</button>';if(S.admin)html+=evalCriteriaEditor();
+ const d=S.evalData;let html='<div class="msg" id="eval-msg"></div><button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:12px" onclick="loadEval()">🔄 تحديث التقييمات</button>';if(S.admin)html+=evalCriteriaEditor();if(isHrLeader())html+=hrFollowersSection();
  const allMembers=d.members||[];
  const members=isLeader()?allMembers.filter(m=>m.code!==(S.user&&S.user.code)&&(!Array.isArray(m.attendedCamps)||m.attendedCamps.map(String).includes(String(S.evalCamp)))):[];
  if(members.length){
