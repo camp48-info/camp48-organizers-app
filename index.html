@@ -652,7 +652,7 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benLoadedAt:0,benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:'',proxyError:'',restaurantCounts:null,restaurantCountsLoading:false,restaurantCountsError:'',restaurantCountsCamp:'',housingOrgs:null,housingPermLoading:false,housingPermError:'',attError:'',proxyBenDraft:null,proxyAttDraft:null,invDrafts:{},evalDraftCamp:'',benEvalDraftTouched:false};}
+function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benLoadedAt:0,benLoadedCamps:{},benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:'',proxyError:'',restaurantCounts:null,restaurantCountsLoading:false,restaurantCountsError:'',restaurantCountsCamp:'',housingOrgs:null,housingPermLoading:false,housingPermError:'',attError:'',proxyBenDraft:null,proxyAttDraft:null,invDrafts:{},evalDraftCamp:'',benEvalDraftTouched:false};}
 let S=freshState();
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -949,7 +949,8 @@ async function callApi(action,payload){
    if(!j.token||!j.camp||!(j.camp.no!=null||j.camp.number!=null))throw new Error('الرد رجع ناقص، جرّب تاني.');
    return{ok:true,token:j.token,camp:normCamp(j.camp||{}),expiresAt:j.expiresAt};}
   case 'beneficiaryRegister':return rawLive('beneficiaryRegister',Object.assign({},payload,{token:payload.token}));
-  case 'beneficiariesList':{const j=await rawLive('beneficiariesList');
+  case 'beneficiariesList':{const camp=String(payload.camp||payload.campNo||'').trim();
+   const j=await rawLive('beneficiariesList',camp?{camp,campNo:camp}:{});
    const list=j.beneficiaries||j.list||j.items||j.housing||j.rows;
    return{ok:true,beneficiaries:Array.isArray(list)?list.map(normBeneficiary):undefined};}
   case 'counts':{const camp=String(payload.camp||payload.campNo||'').trim();
@@ -2141,7 +2142,8 @@ async function mockApi(action,p){
    const full=sess.admin||canSeeAllowancesReport(viewer);
    const prOnly=!full&&viewer&&viewer.committee==='لجنة PR'&&/ليدر/.test(viewer.committee_role||'');
    const hallsOnly=!full&&hasHousingPerm(viewer);
-   const list=(db.beneficiaries||[]).map(b=>{
+   const reqCamp=String(p.camp||p.campNo||'').trim();
+   const list=(reqCamp?(db.beneficiaries||[]).filter(b=>String(b.camp)===reqCamp):[]).map(b=>{
     if(full)return Object.assign({},b);
     if(hallsOnly){const x=Object.assign({},b);delete x.phone;delete x.allowances;return x;}
     if(prOnly){const x=Object.assign({},b);delete x.allowances;return x;}
@@ -2554,7 +2556,7 @@ async function mockApi(action,p){
 
 function topbar(title){return '<div class="topbar"><h2>'+esc(title)+'</h2><button class="btn btn-ghost btn-sm" style="width:auto" onclick="logout()">خروج</button></div>';}
 function resetSensitiveState(){
- S.orgs=[];S.allCamps=[];S.entries=[];S.total=0;S.attError='';S.beneficiaries=null;
+ S.orgs=[];S.allCamps=[];S.entries=[];S.total=0;S.attError='';S.beneficiaries=null;S.benLoadedCamps={};
  S.benLoadedAt=0;S.benError='';S.evalData=null;S.evalDraft={};S.evalDraftCamp='';
  S.reportEntries=null;S.permOrgs=null;S.proxyOrgs=null;S.proxyBenDraft=null;S.proxyAttDraft=null;
  S.benEvalEvals=null;S.benEvalOrgs=null;S.benEvalRows=null;S.invData=null;S.invItems=null;
@@ -2904,7 +2906,7 @@ function orgTabs(active){
  if(canSeeBeneficiaries())extra+='<button class="'+(active==='beneficiaries'?'active':'')+'" onclick="S.orgView=\'beneficiaries\';renderOrg()">🎒 المستفيدين</button>';
  if(canViewInventory())extra+='<button class="'+(active==='inventory'?'active':'')+'" onclick="S.orgView=\'inventory\';renderOrg()">📦 جرد اللجنة</button>';
  if(isLeader()||isHrFollower())extra+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
- if(canBenEval())extra+='<button class="'+(active==='benevals'?'active':'')+'" onclick="S.beneficiaries=null;S.benError=\'\';S.orgView=\'benevals\';renderOrg()">⭐ تقييمات المستفيدين</button>';
+ if(canBenEval())extra+='<button class="'+(active==='benevals'?'active':'')+'" onclick="S.beneficiaries=null;S.benLoadedCamps={};S.benError=\'\';S.orgView=\'benevals\';renderOrg()">⭐ تقييمات المستفيدين</button>';
  if(isInfoLeader())extra+='<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button>';
  if(!extra)return '';
  return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">👤 بياناتي</button>'+extra+'</div>';
@@ -3101,7 +3103,7 @@ function reportsSection(){
   if(canSeeBeneficiaries())html+=card('🎒','المستفيدين',isHallsHousingOnly()?'كشف التسكين من غير أرقام تليفون، اختار الكامب':(isPRHousingOnly()?'كشف التسكين لكل الكامبات، اختار الكامب':'كشف التسكين وبدلات الفروع PDF وإكسيل'),"S.orgView='beneficiaries';renderOrg()");
   if(canViewInventory())html+=card('📦','جرد اللجنة',isServicesLeader()?'جرد كل اللجان وتقرير الطباعة بالتوقيع':'جرد لجنتك السابق وتقرير الطباعة بالتوقيع',"S.orgView='inventory';renderOrg()");
   if(isLeader()||isHrFollower())html+=card('⭐','تقييمات الكامب',isLeader()?'تقييم أعضاء لجنتك والتقييمات المفتوحة ليك':'تقارير تقييمات اللجان اللي بتتابعها',"S.orgView='evals';renderOrg()");
-  if(canBenEval())html+=card('⭐','تقييمات المستفيدين',canSeeBenEvalReports()?'تقييم المستفيدين وتقارير كل اللجان مجمعة باللجنة والكامب':'تقييم مستفيدين الكامب ببنود مفتوحة من اختيارك',"S.beneficiaries=null;S.benError='';S.orgView='benevals';renderOrg()");
+  if(canBenEval())html+=card('⭐','تقييمات المستفيدين',canSeeBenEvalReports()?'تقييم المستفيدين وتقارير كل اللجان مجمعة باللجنة والكامب':'تقييم مستفيدين الكامب ببنود مفتوحة من اختيارك',"S.beneficiaries=null;S.benLoadedCamps={};S.benError='';S.orgView='benevals';renderOrg()");
  }
  return (S.admin?'':restaurantCountsSection())+html+'</div>';
 }
@@ -3955,7 +3957,7 @@ function benEvalReadDraft(){
 }
 function benEvalSetCamp(v){
  S.benEvalCamp=String(v);S.benEvalId='';S.benEvalRows=null;S.benEvalNotes='';S.benEvalSavedKey='';S.benEvalDraftTouched=false;
- benEvalRender();
+ S.benError='';benEvalRender();loadBeneficiaries(S.benEvalCamp);
 }
 function benEvalSetBeneficiary(v){
  S.benEvalId=String(v);S.benEvalRows=null;S.benEvalNotes='';S.benEvalSavedKey='';S.benEvalDraftTouched=false;
@@ -4146,9 +4148,10 @@ function benEvalReportsSection(){
 }
 function benEvalSection(){
  if(!canBenEval())return '<div class="card"><div class="empty">تقييمات المستفيدين لليدر اللجنة واللي معاهم الصلاحية بس، بعد اعتماد البطاقة.</div></div>';
- if((!S.beneficiaries||(Array.isArray(S.beneficiaries)&&!S.beneficiaries.length&&Date.now()-(S.benLoadedAt||0)>10000))&&!S.benLoading&&!S.benError)setTimeout(loadBeneficiaries,0);
- if(!S.benEvalEvals&&!S.benEvalLoading&&!S.benEvalError)setTimeout(loadBenEvalReports,0);
  benEvalSyncCamp();
+ if(S.benEvalCamp&&!(S.benLoadedCamps||{})[S.benEvalCamp]&&!S.benLoading&&!S.benError)
+  setTimeout(()=>loadBeneficiaries(S.benEvalCamp),0);
+ if(!S.benEvalEvals&&!S.benEvalLoading&&!S.benEvalError)setTimeout(loadBenEvalReports,0);
  const camps=benEvalCamps();
  const list=benEvalBeneficiaries();
  const ben=benEvalSelected();
@@ -4157,13 +4160,13 @@ function benEvalSection(){
  let html='<div class="card"><h3 style="margin-bottom:6px">⭐ تقييمات المستفيدين</h3>'
   +'<p class="muted" style="margin-bottom:12px">اختار الكامب والمستفيد، واكتب بنود التقييم اللي عاوز تقيّم عليها وقيّم كل بند من 1 لـ 5. التقييم هيظهر في تقارير HR واللجنة الفنية والأدمن.</p>'
   +'<div class="msg" id="beneval-msg"></div>'
-  +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:12px" onclick="S.benEvalError=\'\';loadBenEvalReports();loadBeneficiaries()">🔄 تحديث</button>'
+  +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:12px" onclick="S.benEvalError=\'\';loadBenEvalReports();loadBeneficiaries(S.benEvalCamp)">🔄 تحديث</button>'
   +(S.benEvalError&&!S.benEvalEvals?'<div class="msg show msg-error">'+esc(S.benEvalError)+'</div>':'');
- if(S.benLoading&&!S.beneficiaries)
+ if(S.benLoading&&!(S.benLoadedCamps||{})[S.benEvalCamp])
   html+='<div class="loading-box"><span class="spinner"></span>جاري تحميل المستفيدين...</div>';
- else if(S.benError&&!S.beneficiaries)
+ else if(S.benError&&!(S.benLoadedCamps||{})[S.benEvalCamp])
   html+='<div class="msg show msg-error">'+esc(S.benError)+'</div>'
-   +'<button class="btn" onclick="S.benError=\'\';loadBeneficiaries()">حاول تاني</button>';
+   +'<button class="btn" onclick="S.benError=\'\';loadBeneficiaries(S.benEvalCamp)">حاول تاني</button>';
  else{
   html+='<div class="field"><label>الكامب</label><select onchange="benEvalSetCamp(this.value)">'
    +(camps.length?camps.map(c=>'<option value="'+esc(c.number)+'" '
@@ -4179,7 +4182,7 @@ function benEvalSection(){
      +(String(b.idNumber)===String(S.benEvalId)?'selected':'')+'>'
      +esc(b.idNumber)+' — '+esc(b.name)+'</option>').join('')
    +'</select></div>';
-  if(S.benEvalCamp&&!list.length)
+  if(S.benEvalCamp&&(S.benLoadedCamps||{})[S.benEvalCamp]&&!list.length)
    html+='<div class="empty">مافيش مستفيدين مسجلين في الكامب ده'
     +(S.benEvalSearch.trim()?' مطابقين لبحثك':'')+'.</div>';
   if(ben){
@@ -4349,28 +4352,43 @@ async function submitBeneficiary(e){e.preventDefault();
  }catch(err){clearBusy(btn);showMsg('ben-msg',err.message);toastError(err.message);}
  return false;
 }
-async function loadBeneficiaries(){
- if(S.benLoading)return;
+async function loadBeneficiaries(campArg){
+ if(S.benLoading){S.benLoadPending=campArg||'';return;}
  captureProxyBenDraft();benEvalReadDraft();
  const gen=SESSION_GEN;
+ /* الباك إند 48: beneficiariesList من غير camp بترجع فاضية،
+    فلازم نبعت رقم الكامب صراحة. «كل الكامبات» = طلب لكل كامب معروف ودمجهم */
+ let camps;
+ if(campArg)camps=[String(campArg)];
+ else if(S.orgView==='benevals'||S.tab==='benevals'){benEvalSyncCamp();camps=S.benEvalCamp?[String(S.benEvalCamp)]:[];}
+ else if(S.benCamp)camps=[String(S.benCamp)];
+ else camps=beneficiaryCampOptions().map(c=>String(c.number));
+ camps=[...new Set(camps.filter(Boolean))];
+ if(!camps.length){S.beneficiaries=S.beneficiaries||[];return;}
  S.benLoading=true;S.benError='';
- try{const j=await callApi('beneficiariesList');
+ try{
+  const results=await Promise.all(camps.map(camp=>callApi('beneficiariesList',{camp})));
   if(gen!==SESSION_GEN)return;
-  if(Array.isArray(j.beneficiaries)){S.benLoadedAt=Date.now();
-   /* دفاعي: القاعات من غير تليفون ولا بدلات، وPR من غير بدلات،
-      واللي صلاحيته تقييم بس ما يحتفظش بتليفون ولا بدلات ولا ملاحظات */
+  if(results.every(j=>Array.isArray(j.beneficiaries))){
+   S.benLoadedAt=Date.now();S.benLoadedCamps=S.benLoadedCamps||{};
    const benEvalOnly=!S.admin&&!canSeeBeneficiaries()&&canBenEval();
-   S.beneficiaries=j.beneficiaries.map(b=>{
-    if(hideBenPhone())return Object.assign({},b,{phone:'',allowances:0});
-    if(isPRHousingOnly())return Object.assign({},b,{allowances:0});
-    if(benEvalOnly)return{row:b.row,camp:b.camp,idNumber:b.idNumber,name:b.name,
-     phone:'',branch:'',allowances:0,notes:'',companions:[],at:b.at||''};
-    return b;});}
+   const fetched=[];
+   results.forEach((j,i)=>{S.benLoadedCamps[camps[i]]=true;
+    j.beneficiaries.forEach(b=>{const row=Object.assign({},b,{camp:String(b.camp||camps[i])});
+     if(hideBenPhone())fetched.push(Object.assign({},row,{phone:'',allowances:0}));
+     else if(isPRHousingOnly())fetched.push(Object.assign({},row,{allowances:0}));
+     else if(benEvalOnly)fetched.push({row:row.row,camp:row.camp,idNumber:row.idNumber,name:row.name,
+      phone:'',branch:'',allowances:0,notes:'',companions:[],at:row.at||''});
+     else fetched.push(row);});});
+   S.beneficiaries=(S.beneficiaries||[]).filter(b=>!camps.includes(String(b.camp))).concat(fetched);
+  }
   else if(!S.beneficiaries)S.benError='الرد رجع ناقص، جرّب تاني.';
   else S.benError='الرد رجع ناقص، واللي ظاهر ممكن يكون قديم.';}
  catch(e){if(gen===SESSION_GEN)S.benError=e.message||'مش قادر أحمّل المستفيدين دلوقتي.';}
  S.benLoading=false;
  if(S.admin)renderAdmin();else if(S.orgView==='beneficiaries'||S.orgView==='benevals')renderOrg();
+ if(S.benLoadPending!==undefined){const pending=S.benLoadPending;delete S.benLoadPending;
+  if(pending&&!(S.benLoadedCamps||{})[String(pending)])loadBeneficiaries(pending);}
 }
 function beneficiaryCampOptions(){
  const map=new Map();
@@ -4454,7 +4472,7 @@ async function submitProxyBen(e){e.preventDefault();
  try{const j=await callApi('beneficiaryRegisterOrg',{camp,idNumber,name,phone,branch,allowances,
    notes:val('pben-notes').trim(),companions});
   S.proxyBenDraft=null;
-  S.benCamp=String(camp);S.beneficiaries=null;
+  S.benCamp=String(camp);S.beneficiaries=null;S.benLoadedCamps={};
   await loadBeneficiaries();
   if(S.benError){
    toastOk('تم تسجيل المستفيد ✓');
@@ -4540,7 +4558,7 @@ function beneficiariesSection(){
   return permHtml+'<div class="card"><h3 style="margin-bottom:6px">🎒 المستفيدين</h3>'
    +'<div class="msg show msg-error">'+esc(S.benError)+'</div>'
    +'<button class="btn" onclick="S.benError=\'\';loadBeneficiaries()">حاول تاني</button></div>';
- if(!S.beneficiaries){setTimeout(loadBeneficiaries,0);
+ if(!S.beneficiaries||(S.benCamp&&!(S.benLoadedCamps||{})[S.benCamp])){if(!S.benLoading)setTimeout(()=>loadBeneficiaries(S.benCamp||undefined),0);
   return permHtml+'<div class="card"><div class="loading-box"><span class="spinner"></span>جاري تحميل المستفيدين...</div></div>';}
  const list=filteredBeneficiaries();
  const total=benAllowancesTotal(list);
@@ -4550,7 +4568,7 @@ function beneficiariesSection(){
   +'<p class="muted" style="margin-bottom:12px">'+(noPhone?'كشف التسكين جدول واحد وكل واحد قدامه فرعه، من غير أرقام تليفون. اختار كل الكامبات أو كامب محدد.':(housingOnly?'كشف التسكين جدول واحد وكل واحد قدامه فرعه. اختار كل الكامبات أو كامب محدد.':'كشف التسكين جدول واحد وكل واحد قدامه فرعه، وتقرير بدلات الفروع كل فرع في صفحة لوحده.'))+'</p>'
   +'<div class="msg" id="ben-admin-msg"></div>'
   +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:12px" onclick="loadBeneficiaries()">🔄 تحديث المستفيدين</button>'
-  +'<div class="field"><label>الكامب</label><select onchange="S.benCamp=this.value;'+(S.admin?'renderAdmin()':'renderOrg()')+'">'
+  +'<div class="field"><label>الكامب</label><select onchange="S.benCamp=this.value;S.benError=\'\';'+(S.admin?'renderAdmin()':'renderOrg()')+';loadBeneficiaries(this.value||undefined)">'
   +'<option value="">كل الكامبات</option>'
   +beneficiaryCampOptions().map(c=>'<option value="'+esc(c.number)+'" '+(String(c.number)===String(S.benCamp)?'selected':'')+'>'+esc(campTitle(c))+'</option>').join('')
   +'</select></div>'
