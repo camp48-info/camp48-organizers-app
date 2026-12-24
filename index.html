@@ -352,6 +352,10 @@ body.login-mode{
 .id-status{font-size:13px;font-weight:900;margin-bottom:10px}
 .id-status.ok{color:var(--success)}
 .id-status.no{color:var(--text-muted)}
+.id-expiry-confirm{margin-top:6px;font-size:13.5px;font-weight:800;color:var(--accent-text)}
+.id-expiry-status{font-weight:900;white-space:nowrap}
+.id-expiry-status.expired{color:#b4232f}.id-expiry-status.near{color:#9a6a00}
+.id-expiry-status.valid{color:var(--success)}.id-expiry-status.missing{color:var(--text-muted)}
 
 /* ---------- إحصائيات الأدمن ---------- */
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
@@ -542,6 +546,7 @@ html[data-theme="dark"] .toast-ok{background:#3f6d1e}
 html[data-theme="dark"] .toast-error{background:#a52a22}
 @media print{.theme-toggle{display:none!important}html{color-scheme:light}}
 
+
 /* ---------- المستفيدين ---------- */
 .login-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--green-soft);border:1px solid var(--soft-border);border-radius:14px;padding:5px;margin-bottom:16px}
 .login-tabs button{border:0;background:transparent;font:inherit;font-weight:900;padding:11px;border-radius:10px;color:var(--heading);cursor:pointer}
@@ -652,7 +657,7 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benLoadedAt:0,benLoadedCamps:{},benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:'',proxyError:'',restaurantCounts:null,restaurantCountsLoading:false,restaurantCountsError:'',restaurantCountsCamp:'',housingOrgs:null,housingPermLoading:false,housingPermError:'',attError:'',proxyBenDraft:null,proxyAttDraft:null,invDrafts:{},evalDraftCamp:'',benEvalDraftTouched:false};}
+function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benLoadedAt:0,benLoadedCamps:{},benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:'',proxyError:'',restaurantCounts:null,restaurantCountsLoading:false,restaurantCountsError:'',restaurantCountsCamp:'',housingOrgs:null,housingPermLoading:false,housingPermError:'',attError:'',idExpiryData:null,idExpiryLoading:false,idExpiryError:'',idExpirySearch:'',idExpiryInput:'',idExpirySaveInput:'',showIdRenewal:false,proxyBenDraft:null,proxyAttDraft:null,invDrafts:{},evalDraftCamp:'',benEvalDraftTouched:false};}
 let S=freshState();
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -723,6 +728,82 @@ function normPhone(v){
  else if(/^20\d{10}$/.test(d))d='0'+d.slice(2);
  if(/^1\d{9}$/.test(d))d='0'+d;
  return d;
+}
+
+/* ===== تاريخ انتهاء البطاقة =====
+   التخزين والتبادل مع الباك إند بصيغة YYYY-MM-DD، والعرض دايماً DD/MM/YYYY.
+   «النهاردة» بتوقيت القاهرة، والبطاقة سارية لآخر يوم الانتهاء نفسه. */
+function cairoTodayISO(){
+ try{
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+  const v={};parts.forEach(x=>{v[x.type]=x.value;});
+  if(v.year&&v.month&&v.day)return v.year+'-'+v.month+'-'+v.day;
+ }catch(e){}
+ const d=new Date();
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function normIdExpiry(v){
+ let t=String(v==null?'':v).trim()
+  .replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c))
+  .replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));
+ let m=t.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ].*)?$/);
+ let y,mo,da;
+ if(m){y=+m[1];mo=+m[2];da=+m[3];}
+ else{m=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if(!m)return '';da=+m[1];mo=+m[2];y=+m[3];}
+ const d=new Date(Date.UTC(y,mo-1,da));
+ if(d.getUTCFullYear()!==y||d.getUTCMonth()!==mo-1||d.getUTCDate()!==da)return '';
+ return y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0');
+}
+function formatIdExpiry(v){
+ const iso=normIdExpiry(v);if(!iso)return '—';
+ const a=iso.split('-');return a[2]+'/'+a[1]+'/'+a[0];
+}
+function idExpiryStatus(v,todayISO){
+ const iso=normIdExpiry(v);
+ if(!iso)return{key:'missing',label:'مش مسجل',iso:'',days:null};
+ const today=normIdExpiry(todayISO)||cairoTodayISO();
+ const days=Math.round((Date.parse(iso+'T00:00:00Z')-Date.parse(today+'T00:00:00Z'))/86400000);
+ if(days<0)return{key:'expired',label:'منتهية',iso,days};
+ if(days<=90)return{key:'near',label:'قربت تنتهي',iso,days};
+ return{key:'valid',label:'سارية',iso,days};
+}
+function idExpiryExpiredMessage(v){
+ return 'عذراً، البطاقة منتهية بتاريخ '+formatIdExpiry(v)+'، لم يتم حفظ البطاقة. جدّد البطاقة وارفعها من تاني، أو ارجع للجنة المعلومات.';
+}
+function idExpiryAttendanceMessage(v,self){
+ return 'عذراً، '+(self?'بطاقتك منتهية':'بطاقة المنظّم منتهية')+' بتاريخ '+formatIdExpiry(v)+'، لم يتم تسجيل الحضور. جدّد البطاقة وارفعها وش وضهر واستنى اعتماد لجنة المعلومات.';
+}
+function validateIdExpiry(v){
+ const raw=String(v==null?'':v).trim();
+ if(!raw)return{ok:false,iso:'',error:'اختار تاريخ انتهاء البطاقة من الكاليندر الأول.'};
+ const iso=normIdExpiry(raw);
+ if(!iso)return{ok:false,iso:'',error:'تاريخ انتهاء البطاقة مش مظبوط، اختاره من الكاليندر.'};
+ if(idExpiryStatus(iso).key==='expired')return{ok:false,iso,error:idExpiryExpiredMessage(iso)};
+ return{ok:true,iso,error:''};
+}
+function idExpiryStatusHtml(v){
+ const st=idExpiryStatus(v);
+ return '<span class="id-expiry-status '+st.key+'">'+esc(st.label)+'</span>';
+}
+function idExpiryLineHtml(o){
+ const st=idExpiryStatus(o&&o.idExpiry);
+ return 'البطاقة سارية حتى: <b dir="ltr">'+esc(formatIdExpiry(st.iso))+'</b> · '+idExpiryStatusHtml(st.iso);
+}
+/* تليفون كشف البدلات: من سجل الحضور، ولو فاضي من بيانات المنظّم بالكود
+   لما تكون متاحة لصاحب التقرير (من غير ما نفتح التقرير لحد جديد) */
+function entryPhone(r){
+ if(!r)return '';
+ const direct=normPhone(r.phone||'');if(direct)return direct;
+ const code=String(r.code||'');
+ const pools=[S.orgs,S.permOrgs,
+  S.idReviewData?[].concat(S.idReviewData.pending||[],S.idReviewData.approved||[],S.idReviewData.rejected||[]):[]];
+ for(const pool of pools){
+  const o=(pool||[]).find(x=>String(x.code||'')===code);
+  if(o&&normPhone(o.phone||''))return normPhone(o.phone);
+ }
+ if(S.user&&String(S.user.code||'')===code)return normPhone(S.user.phone||'');
+ return '';
 }
 /* ===== طبقة الاتصال: GitHub Pages + Google Apps Script (من غير سيرفر بينام) =====
    حط رابط الـ /exec بتاع الـ Web app هنا بعد النشر. لو فاضي، التطبيق بيشتغل
@@ -834,7 +915,7 @@ function normOrg(o){o=o||{};const meta=ORG_META[o.code]||{};
  return{id:orgId(o.code),code:o.code,name:o.name,committee:o.committee,committee_role:o.role||o.committee_role||'عضو لجنة',
  nat_id:o.nationalId!=null?o.nationalId:(o.nat_id||''),phone:normPhone(o.phone),email:o.email||'',front_file:truthy(o.hasFront!=null?o.hasFront:o.front_file)?'1':'',back_file:truthy(o.hasBack!=null?o.hasBack:o.back_file)?'1':'',
  active:(o.active===undefined||o.active===null||truthy(o.active))?1:0,att_count:attCount,has_password:hasPw,must_change_password:mustCh,
- idStatus:o.idStatus||((canViewInv||truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm)||truthy(o.canBenEval!=null?o.canBenEval:o.benEvalPerm)||truthy(o.canHousing!=null?o.canHousing:o.housingPerm)||truthy(o.canDeleteBeneficiaries))?'approved':'none'),idNote:o.idNote||'',canViewInventory:canViewInv,canDeleteBeneficiaries:truthy(o.canDeleteBeneficiaries),canInventory:truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm),canBenEval:truthy(o.canBenEval!=null?o.canBenEval:o.benEvalPerm),canHousing:truthy(o.canHousing!=null?o.canHousing:o.housingPerm),
+ idExpiry:normIdExpiry(o.idExpiry||o.id_expiry||o.expiryDate),idStatus:o.idStatus||((canViewInv||truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm)||truthy(o.canBenEval!=null?o.canBenEval:o.benEvalPerm)||truthy(o.canHousing!=null?o.canHousing:o.housingPerm)||truthy(o.canDeleteBeneficiaries))?'approved':'none'),idNote:o.idNote||'',canViewInventory:canViewInv,canDeleteBeneficiaries:truthy(o.canDeleteBeneficiaries),canInventory:truthy(o.canInventory!=null?o.canInventory:o.inventoryPerm),canBenEval:truthy(o.canBenEval!=null?o.canBenEval:o.benEvalPerm),canHousing:truthy(o.canHousing!=null?o.canHousing:o.housingPerm),
  hrFollows:Array.isArray(o.hrFollows)?o.hrFollows.map(String):undefined,
  attendedCamps:Array.isArray(o.attendedCamps)?o.attendedCamps.map(String):undefined};}
 function normEntry(e){return{id:e.row,camp_id:String(e.camp),camp_no:String(e.camp),code:e.code,name:e.name,
@@ -847,7 +928,7 @@ function normMe(j){
   user:{id:0,code:'admin',name:'مدير النظام',must_change_password:!!me.mustChange},
   camps,att:[],branches:me.branches||[]});
  const user={id:orgId(me.code),code:me.code,name:me.name,committee:me.committee,committee_role:me.role||me.committee_role||'عضو لجنة',
-  nat_id:me.nationalId,phone:normPhone(me.phone),email:me.email||'',front_file:truthy(me.hasFront)?'1':'',back_file:truthy(me.hasBack)?'1':'',canDeleteBeneficiaries:truthy(me.canDeleteBeneficiaries),canInventory:truthy(me.canInventory!=null?me.canInventory:me.inventoryPerm),canBenEval:truthy(me.canBenEval!=null?me.canBenEval:me.benEvalPerm),canHousing:truthy(me.canHousing!=null?me.canHousing:me.housingPerm),idStatus:me.idStatus||'none',idNote:me.idNote||'',
+  nat_id:me.nationalId,phone:normPhone(me.phone),email:me.email||'',front_file:truthy(me.hasFront)?'1':'',back_file:truthy(me.hasBack)?'1':'',canDeleteBeneficiaries:truthy(me.canDeleteBeneficiaries),canInventory:truthy(me.canInventory!=null?me.canInventory:me.inventoryPerm),canBenEval:truthy(me.canBenEval!=null?me.canBenEval:me.benEvalPerm),canHousing:truthy(me.canHousing!=null?me.canHousing:me.housingPerm),idExpiry:normIdExpiry(me.idExpiry||me.id_expiry||me.expiryDate),canViewIdExpiryReport:me.canViewIdExpiryReport!=null?truthy(me.canViewIdExpiryReport):undefined,idStatus:me.idStatus||'none',idNote:me.idNote||'',
   must_change_password:!!me.mustChange,idStatus:me.idStatus||'none',idNote:me.idNote||'',
   hrFollows:me.idStatus==='approved'?(Array.isArray(me.hrFollows)?me.hrFollows:(Array.isArray(j.hrFollows)?j.hrFollows:[])):[],
   evalOverdue:me.idStatus==='approved'?(Array.isArray(me.evalOverdue)?me.evalOverdue:(Array.isArray(j.evalOverdue)?j.evalOverdue:[])):[] ,
@@ -1004,7 +1085,14 @@ async function callApi(action,payload){
    const j=await rawLive('changePassword',{oldPassword:payload.current_password,newPassword:payload.new_password});
    return normMe(j);
   }
-  case 'photo':return normMe(await rawLive('photo',{side:payload.side,dataUrl:payload.data}));
+  case 'photo':return normMe(await rawLive('photo',{side:payload.side,dataUrl:payload.data,idExpiry:normIdExpiry(payload.idExpiry)}));
+  case 'idExpirySave':{const j=await rawLive('idExpirySave',{idExpiry:normIdExpiry(payload.idExpiry)});
+   return j.me?normMe(j):Object.assign({},j,{idExpiry:normIdExpiry(j.idExpiry||payload.idExpiry)});}
+  case 'idExpiryReport':{const j=await rawLive('idExpiryReport');
+   if(!Array.isArray(j.orgs))throw new Error('الرد رجع ناقص، جرّب تاني.');
+   return{ok:true,orgs:j.orgs.map(o=>({code:o.code||'',name:o.name||'',committee:o.committee||'',
+    committee_role:o.role||o.committee_role||'',role:o.role||o.committee_role||'',
+    idStatus:o.idStatus||'none',idExpiry:normIdExpiry(o.idExpiry||o.id_expiry||o.expiryDate)}))};}
   case 'photoView':{const j=await rawLive('photoView',{code:payload.code||codeForId(payload.id),side:payload.side});return{ok:true,dataUrl:normPhoto(j)};}
   case 'att':{const allowances=Number(String(payload.allowances==null?'':payload.allowances).replace(/,/g,''));
    if(!(allowances>0))throw new Error('اكتب مبلغ البدلات صح (رقم أكبر من صفر).');
@@ -1258,7 +1346,7 @@ const REPORT_COLUMNS=[
  {key:'committee',label:'اللجنة',val:r=>r.committee||''},
  {key:'role',label:'الدور',val:r=>r.committee_role||''},
  {key:'branch',label:'الفرع',val:r=>r.branch||''},
- {key:'phone',label:'التليفون',val:r=>r.phone||''},
+ {key:'phone',label:'التليفون',val:r=>entryPhone(r)},
  {key:'allowances',label:'البدلات',val:r=>(r.allowance_num!=null?r.allowance_num:r.allowances)},
  {key:'signature',label:'التوقيع',val:()=>''},
  {key:'camp',label:'الكامب',val:r=>r.camp_no||r.camp_id||''},
@@ -1608,7 +1696,7 @@ function idCardRows(){
  const rows=[...byKey.values()].map(r=>{const o=orgByCode[r.code]||{};
   return{camp_no:String(r.camp_no||r.camp_id||''),code:r.code||'',name:r.name||o.name||'',
    committee:r.committee||o.committee||'',committee_role:r.committee_role||o.committee_role||'',
-   branch:r.branch||'',phone:normPhone(r.phone||o.phone||''),
+   branch:r.branch||'',phone:entryPhone(r)||normPhone(o.phone||''),
    hasFront:o.code?!!o.front_file:null,hasBack:o.code?!!o.back_file:null,front:'',back:'',frontError:'',backError:''};});
  /* تجميع بالكامب (لو كل الكامبات) وجوّه كل كامب ترتيب الفروع الأبعد أولاً */
  const camps=[...new Set(rows.map(r=>r.camp_no))].sort((a,b)=>(Number(a)||0)-(Number(b)||0)||String(a).localeCompare(String(b),'ar'));
@@ -1729,29 +1817,29 @@ function mockSeed(){
    {id:6,code:'ORG005',name:'كريم وليد عادل حسن',committee:'لجنة HR',committee_role:'عضو لجنة',
     nat_id:'30204051234561',phone:'01234567890',email:'karim@example.com',front_file:'',back_file:'',idStatus:'none',idNote:'',password:'karim2026',mustChange:false,active:1},
    {id:7,code:'ORG006',name:'محمود سامح إبراهيم علي',committee:'لجنة المعلومات',committee_role:'ليدر لجنة',
-    nat_id:'29706071234562',phone:'01098765432',email:'mahmoud@example.com',front_file:'',back_file:'',idStatus:'none',idNote:'',password:'info2026',mustChange:false,active:1},
+    nat_id:'29706071234562',phone:'01098765432',email:'mahmoud@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2033-09-30',password:'info2026',mustChange:false,active:1},
    {id:8,code:'ORG007',name:'ليلى حسن محمد علي',committee:'لجنة المعلومات',committee_role:'عضو لجنة',
-    nat_id:'30307081234563',phone:'01055554444',email:'layla@example.com',front_file:'',back_file:'',idStatus:'none',idNote:'',password:'member2026',mustChange:false,active:1},
+    nat_id:'30307081234563',phone:'01055554444',email:'layla@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2031-05-20',password:'member2026',mustChange:false,active:1},
    {id:9,code:'ORG008',name:'يوسف أحمد حسن علي',committee:'لجنة الخدمات',committee_role:'ليدر لجنة',
-    nat_id:'29608091234564',phone:'01066665555',email:'youssef@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'services2026',mustChange:false,active:1},
+    nat_id:'29608091234564',phone:'01066665555',email:'youssef@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2030-09-30',password:'services2026',mustChange:false,active:1},
    {id:10,code:'ORG009',name:'مريم خالد سامي حسن',committee:'لجنة الخدمات',committee_role:'عضو لجنة',
-    nat_id:'30409101234565',phone:'01177776666',email:'mariam@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'mariam2026',mustChange:false,active:1},
+    nat_id:'30409101234565',phone:'01177776666',email:'mariam@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'',password:'mariam2026',mustChange:false,active:1},
    {id:11,code:'ORG010',name:'حسن عمر فاروق علي',committee:'اللجنة الفنية',committee_role:'عضو لجنة',
-    nat_id:'30510111234566',phone:'01288887777',email:'hassan@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'hassan2026',mustChange:false,active:1,canInventory:true,canBenEval:true},
+    nat_id:'30510111234566',phone:'01288887777',email:'hassan@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2027-03-15',password:'hassan2026',mustChange:false,active:1,canInventory:true,canBenEval:true},
    {id:12,code:'ORG011',name:'دينا وليد حسن علي',committee:'لجنة PR',committee_role:'ليدر لجنة',
-    nat_id:'30611121234567',phone:'01099998888',email:'dina@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'pr2026pass',mustChange:false,active:1},
+    nat_id:'30611121234567',phone:'01099998888',email:'dina@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2033-09-30',password:'pr2026pass',mustChange:false,active:1},
    {id:13,code:'ORG012',name:'طارق سامي حسن علي',committee:'لجنة PR',committee_role:'عضو لجنة',
-    nat_id:'30712121234568',phone:'01199998888',email:'tarek@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'prmember26',mustChange:false,active:1},
+    nat_id:'30712121234568',phone:'01199998888',email:'tarek@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2026-06-30',password:'prmember26',mustChange:false,active:1},
    {id:14,code:'ORG013',name:'وائل شعبان خلف عبد الرحمن',committee:'لجنة المطعم',committee_role:'ليدر لجنة',
-    nat_id:'30813131234569',phone:'01077776666',email:'wael@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'restaurant2026',mustChange:false,active:1},
+    nat_id:'30813131234569',phone:'01077776666',email:'wael@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2031-01-31',password:'restaurant2026',mustChange:false,active:1},
    {id:15,code:'ORG014',name:'منى سامح حسن علي',committee:'لجنة القاعات',committee_role:'ليدر لجنة',
-    nat_id:'30914141234560',phone:'01066667777',email:'mona@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'halls2026',mustChange:false,active:1},
+    nat_id:'30914141234560',phone:'01066667777',email:'mona@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'',password:'halls2026',mustChange:false,active:1},
    {id:16,code:'ORG015',name:'عمر وليد حسن علي',committee:'لجنة القاعات',committee_role:'عضو لجنة',
-    nat_id:'31015151234561',phone:'01166667777',email:'omar2@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'hallsmember26',mustChange:false,active:1,canHousing:false},
+    nat_id:'31015151234561',phone:'01166667777',email:'omar2@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2028-08-31',password:'hallsmember26',mustChange:false,active:1,canHousing:false},
    {id:17,code:'ORG016',name:'سارة سامح حسن علي',committee:'لجنة القاعات',committee_role:'عضو لجنة',
-    nat_id:'31116161234562',phone:'01266667777',email:'sara2@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'hallsperm26',mustChange:false,active:1,canHousing:true},
+    nat_id:'31116161234562',phone:'01266667777',email:'sara2@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2029-12-31',password:'hallsperm26',mustChange:false,active:1,canHousing:true},
    {id:18,code:'ORG017',name:'علي سامح حسن محمود',committee:'لجنة المطعم',committee_role:'عضو لجنة',
-    nat_id:'31217171234563',phone:'01055556666',email:'restaurantmember@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',password:'restaurantmember26',mustChange:false,active:1}
+    nat_id:'31217171234563',phone:'01055556666',email:'restaurantmember@example.com',front_file:'x',back_file:'x',idStatus:'approved',idNote:'',idExpiry:'2032-04-30',password:'restaurantmember26',mustChange:false,active:1}
   ],
   inventories:[
    {camp:'48',committee:'لجنة الخدمات',items:[{item:'كراسي',count:120},{item:'ترابيزات',count:15}],
@@ -1793,7 +1881,7 @@ function mockDb(){
    seed.orgs.forEach(o=>{if(!db.orgs.some(x=>x.code===o.code))db.orgs.push(o);});mockSave(db);}
   {const seed=mockSeed();let dirty=false;
    seed.orgs.forEach(o=>{if(!db.orgs.some(x=>x.code===o.code)){db.orgs.push(o);dirty=true;}});
-   db.orgs.forEach(o=>{if(o.canDeleteBeneficiaries===undefined){o.canDeleteBeneficiaries=false;dirty=true;}if(o.canInventory===undefined){o.canInventory=false;dirty=true;}if(o.canBenEval===undefined){o.canBenEval=false;dirty=true;}if(o.canHousing===undefined){o.canHousing=false;dirty=true;}if(o.email===undefined){o.email='';dirty=true;}if(!o.idStatus){o.idStatus=(o.front_file&&o.back_file)?'pending':'none';o.idNote=o.idNote||'';dirty=true;}});
+   db.orgs.forEach(o=>{if(o.canDeleteBeneficiaries===undefined){o.canDeleteBeneficiaries=false;dirty=true;}if(o.canInventory===undefined){o.canInventory=false;dirty=true;}if(o.canBenEval===undefined){o.canBenEval=false;dirty=true;}if(o.canHousing===undefined){o.canHousing=false;dirty=true;}if(o.email===undefined){o.email='';dirty=true;}if(o.idExpiry===undefined){o.idExpiry='';dirty=true;}if(!o.idStatus){o.idStatus=(o.front_file&&o.back_file)?'pending':'none';o.idNote=o.idNote||'';dirty=true;}});
    db.camps.forEach(c=>{if(c.beneficiariesEnabled===undefined){c.beneficiariesEnabled=false;dirty=true;}
     if(c.beneficiariesPassword===undefined){c.beneficiariesPassword='';dirty=true;}});
    if(!db.beneficiaries){db.beneficiaries=mockSeed().beneficiaries;dirty=true;}
@@ -1805,7 +1893,7 @@ function mockDb(){
 function mockSave(db){try{localStorage.setItem(MOCK_KEY,JSON.stringify(db));}catch(e){}}
 function mockOrgView(o){return{id:o.id,code:o.code,name:o.name,committee:o.committee,committee_role:o.committee_role,
  nat_id:o.nat_id,phone:o.phone,email:o.email||'',front_file:o.front_file?'1':'',back_file:o.back_file?'1':'',must_change_password:o.mustChange,
- idStatus:o.idStatus||'none',idNote:o.idNote||'',canDeleteBeneficiaries:!!o.canDeleteBeneficiaries,canInventory:!!o.canInventory,canBenEval:!!o.canBenEval,canHousing:!!o.canHousing,hrFollows:Array.isArray(o.hrFollows)?o.hrFollows:[],evalOverdue:Array.isArray(o.evalOverdue)?o.evalOverdue:[],active:o.active?1:0,att_count:0,has_password:!!o.password};}
+ idStatus:o.idStatus||'none',idNote:o.idNote||'',idExpiry:normIdExpiry(o.idExpiry),canDeleteBeneficiaries:!!o.canDeleteBeneficiaries,canInventory:!!o.canInventory,canBenEval:!!o.canBenEval,canHousing:!!o.canHousing,hrFollows:Array.isArray(o.hrFollows)?o.hrFollows:[],evalOverdue:Array.isArray(o.evalOverdue)?o.evalOverdue:[],active:o.active?1:0,att_count:0,has_password:!!o.password};}
 function mockValidateOrg(o){
  if(String(o.code||'').trim()&&!validOrgCode(o.code))return'الكود لازم يكون حروف وأرقام وشرطة أو أندرسكور بس، من غير مسافات أو علامات اقتباس.';
  if(!String(o.name||'').trim()||String(o.name).trim().split(/\s+/).length<2)return'اكتب الاسم رباعي.';
@@ -1964,10 +2052,35 @@ async function mockApi(action,p){
   case 'photo':{
    if(sess.admin)fail('ده للمنظّمين بس.');
    const o=myOrg();
-   if(o.idStatus==='approved')fail('بطاقتك معتمدة أصلاً، ما ينفعش تستبدل صورتها.');
-   if(p.side==='front')o.front_file=p.data;else if(p.side==='back')o.back_file=p.data;else fail('حدد وش ولا ضهر البطاقة.');
-   if(o.idStatus!=='approved'){o.idStatus=(o.front_file&&o.back_file)?'pending':'none';if(o.idStatus==='pending')o.idNote='';}
+   const expCheck=validateIdExpiry(p.idExpiry);
+   if(!expCheck.ok)fail(expCheck.error);
+   const renewing=o.idStatus==='approved'&&['expired','near','missing'].includes(idExpiryStatus(o.idExpiry).key);
+   if(o.idStatus==='approved'&&!renewing)fail('بطاقتك معتمدة أصلاً، ما ينفعش تستبدل صورتها.');
+   if(p.side!=='front'&&p.side!=='back')fail('حدد وش ولا ضهر البطاقة.');
+   if(renewing){/* تجديد: الوش والضهر الجداد الاتنين لازمين، فأول صورة بتمسح القديمة التانية */
+    o.front_file='';o.back_file='';o.idStatus='none';}
+   if(p.side==='front')o.front_file=p.data;else o.back_file=p.data;
+   o.idExpiry=expCheck.iso;
+   o.idStatus=(o.front_file&&o.back_file)?'pending':'none';
+   if(o.idStatus==='pending')o.idNote='';
    mockSave(db);return{ok:true,user:mockOrgView(o)};
+  }
+  case 'idExpirySave':{
+   if(sess.admin)fail('ده للمنظّمين بس.');
+   const o=myOrg();
+   if(normIdExpiry(o.idExpiry))fail('تاريخ انتهاء بطاقتك مسجل أصلاً، ولو البطاقة انتهت ارفع البطاقة الجديدة وش وضهر.');
+   const expCheck=validateIdExpiry(p.idExpiry);
+   if(!expCheck.ok)fail(expCheck.error);
+   o.idExpiry=expCheck.iso;mockSave(db);
+   return{ok:true,idExpiry:o.idExpiry,user:mockOrgView(o)};
+  }
+  case 'idExpiryReport':{
+   const viewer=myOrg();
+   const canReport=sess.admin||!!(viewer&&viewer.active&&viewer.idStatus==='approved'&&viewer.committee==='لجنة المعلومات');
+   if(!canReport)fail('تقرير انتهاء البطايق للأدمن ولجنة المعلومات بس.');
+   return{ok:true,orgs:db.orgs.filter(o=>o.active).map(o=>({code:o.code,name:o.name,
+    committee:o.committee,role:o.committee_role,committee_role:o.committee_role,
+    idStatus:o.idStatus||'none',idExpiry:normIdExpiry(o.idExpiry)}))};
   }
   case 'photoView':{
    const o=db.orgs.find(x=>x.code===p.code||x.id===Number(p.id));
@@ -1981,6 +2094,7 @@ async function mockApi(action,p){
   case 'att':{
    if(sess.admin)fail('ده للمنظّمين بس.');
    const o=myOrg();
+   if(o.idStatus==='approved'&&idExpiryStatus(o.idExpiry).key==='expired')fail(idExpiryAttendanceMessage(o.idExpiry,true));
    if(o.idStatus!=='approved')fail(o.idStatus==='pending'?'بطاقتك قيد مراجعة لجنة المعلومات، التسجيل هيفتح بعد الاعتماد.':o.idStatus==='rejected'?'بطاقتك اترفضت، ارفع صورة أوضح واستنى اعتماد لجنة المعلومات.':'لازم ترفع صورة البطاقة وش وضهر وتُعتمد من لجنة المعلومات الأول.');
    const camp=db.camps.find(c=>c.id===Number(p.camp_id));
    if(!camp)fail('رقم الكامب ده مش موجود.');
@@ -2101,6 +2215,7 @@ async function mockApi(action,p){
     if(target.idStatus!=='pending'&&!(target.idStatus==='approved'&&p.approve))
      fail('البطاقة دي مش قيد المراجعة دلوقتي.');
     if(!target.front_file||!target.back_file)fail('المنظّم ده لسه ما رفعش وش وضهر البطاقة.');
+    if(p.approve){const expCheck=validateIdExpiry(target.idExpiry);if(!expCheck.ok)fail(expCheck.error);}
     target.idStatus=p.approve?'approved':'rejected';
     target.idNote=p.approve?'':String(p.note||'').trim();
     mockSave(db);
@@ -2393,6 +2508,7 @@ async function mockApi(action,p){
    const target=db.orgs.find(o=>o.code===p.code);
    if(!target||!target.active)fail('المنظّم مش موجود أو موقوف.');
    if(target.idStatus!=='approved')fail('بطاقة المنظّم لسه مش معتمدة من لجنة المعلومات.');
+   if(idExpiryStatus(target.idExpiry).key==='expired')fail(idExpiryAttendanceMessage(target.idExpiry,false));
    if(db.entries.some(a=>a.code===target.code&&String(a.camp_no)===String(p.camp)))
     fail('المنظّم ده مسجّل حضوره في الكامب ده قبل كده.');
    const allowances=Number(p.allowances);
@@ -2408,7 +2524,7 @@ async function mockApi(action,p){
     fail('تقرير البدلات متاح لأعضاء لجنة المعلومات وليدر اللجنة الفنية بس.');
    let list=db.entries.slice();
    if(p.camp)list=list.filter(e=>String(e.camp_no)===String(p.camp)||String(e.camp_id)===String(p.camp));
-   return{ok:true,att:list,total:list.reduce((s,e)=>s+Number(e.allowance_num||e.allowances||0),0)};
+   return{ok:true,att:list.map(e=>{const org=db.orgs.find(o=>o.code===e.code);return Object.assign({},e,{phone:normPhone(e.phone||(org&&org.phone)||'')});}),total:list.reduce((s,e)=>s+Number(e.allowance_num||e.allowances||0),0)};
   }
   case 'aOrgAdd':{
    needAdmin();
@@ -2562,6 +2678,7 @@ function resetSensitiveState(){
  S.benEvalEvals=null;S.benEvalOrgs=null;S.benEvalRows=null;S.invData=null;S.invItems=null;
  S.invDrafts={};S.invDraftKey='';S.auditMoves=null;S.idReviewData=null;
  S.housingOrgs=null;S.restaurantCounts=null;S.editing=null;S.editingCamp=null;
+ S.idExpiryData=null;S.idExpiryError='';S.idExpirySearch='';S.idExpiryInput='';S.idExpirySaveInput='';S.showIdRenewal=false;
  ORG_META={};
 }
 function applyMe(j){
@@ -2818,6 +2935,15 @@ function canSeeAllowancesReport(u){
  if(u.idStatus!=='approved')return false;
  return u.committee==='لجنة المعلومات'||(u.committee==='اللجنة الفنية'&&/ليدر/.test(role));
 }
+/* تقرير انتهاء البطايق: الأدمن + كل لجنة المعلومات المعتمدين بس
+   (مش ليدر الفنية ولا PR ولا القاعات ولا المطعم)، ومن غير رقم قومي أو تليفون */
+function canSeeIdExpiryReport(u){
+ if(u)return !!(u.idStatus==='approved'&&u.committee==='لجنة المعلومات');
+ if(S.admin)return true;
+ if(!S.user)return false;
+ if(S.user.canViewIdExpiryReport!=null)return !!S.user.canViewIdExpiryReport;
+ return !!(idApproved()&&S.user.committee==='لجنة المعلومات');
+}
 /* ليدر لجنة PR: كشف التسكين بس (كل الكامبات أو كامب محدد)، من غير بدلات الفروع ولا تعديل ولا حذف ولا صلاحيات */
 function isPRLeader(u){
  u=u||S.user;
@@ -2878,7 +3004,13 @@ function idStatusBadge(st){
 }
 function idStatusBanner(u){
  const st=u.idStatus||'none';
- if(st==='approved')return '<div class="msg show msg-ok" style="margin-bottom:14px">✅ البطاقة معتمدة من لجنة المعلومات، تقدر تسجل حضورك في أي كامب.</div>';
+ if(st==='approved'){
+  const exp=idExpiryStatus(u.idExpiry);
+  if(exp.key==='expired')return '<div class="msg show msg-error" style="margin-bottom:14px">⛔ <b>بطاقتك منتهية بتاريخ '+esc(formatIdExpiry(exp.iso))+'</b>، وتسجيل الحضور مقفول لحد ما تجدّد البطاقة وترفعها وش وضهر وتتعتمد من لجنة المعلومات.</div>';
+  if(exp.key==='missing')return '<div class="msg show" style="margin-bottom:14px;background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--warning-text)">🪪 البطاقة معتمدة، بس لسه ما سجلتش تاريخ انتهائها. سجّله من الكاليندر عشان يظهر في تقرير انتهاء البطايق.</div>';
+  if(exp.key==='near')return '<div class="msg show" style="margin-bottom:14px;background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--warning-text)">⏰ بطاقتك قربت تنتهي بتاريخ <b dir="ltr">'+esc(formatIdExpiry(exp.iso))+'</b>، جدّدها قبل ما تنتهي عشان تسجيل الحضور ما يقفلش.</div>';
+  return '<div class="msg show msg-ok" style="margin-bottom:14px">✅ البطاقة معتمدة من لجنة المعلومات وسارية حتى <b dir="ltr">'+esc(formatIdExpiry(exp.iso))+'</b>، تقدر تسجل حضورك في أي كامب.</div>';
+ }
  if(st==='pending')return '<div class="msg show" style="margin-bottom:14px;background:var(--warning-bg);border:1px solid var(--warning-border);color:var(--warning-text)">⏳ <b>البطاقة قيد مراجعة ليدر لجنة المعلومات.</b><br>مش هيتفتحلك أي تقارير أو كامبات أو تسجيل حضور لحد ما البطاقة تُعتمد.</div>';
  if(st==='rejected')return '<div class="msg show msg-error" style="margin-bottom:14px;font-size:16px;line-height:1.7">🔔 <b>إشعار: تم رفض صورة البطاقة</b>'
   +(u.idNote?'<br>سبب الرفض: <b>'+esc(u.idNote)+'</b>':'')
@@ -2907,6 +3039,7 @@ function orgTabs(active){
  if(canViewInventory())extra+='<button class="'+(active==='inventory'?'active':'')+'" onclick="S.orgView=\'inventory\';renderOrg()">📦 جرد اللجنة</button>';
  if(isLeader()||isHrFollower())extra+='<button class="'+(active==='evals'?'active':'')+'" onclick="S.orgView=\'evals\';renderOrg()">⭐ تقييمات الكامب</button>';
  if(canBenEval())extra+='<button class="'+(active==='benevals'?'active':'')+'" onclick="S.beneficiaries=null;S.benLoadedCamps={};S.benError=\'\';S.orgView=\'benevals\';renderOrg()">⭐ تقييمات المستفيدين</button>';
+ if(canSeeIdExpiryReport())extra+='<button class="'+(active==='idexpiry'?'active':'')+'" onclick="S.orgView=\'idexpiry\';renderOrg()">🪪 انتهاء البطايق</button>';
  if(isInfoLeader())extra+='<button class="'+(active==='idreview'?'active':'')+'" onclick="S.orgView=\'idreview\';renderOrg()">🪪 مراجعة البطاقات</button>';
  if(!extra)return '';
  return '<div class="tabs"><button class="'+(active==='home'?'active':'')+'" onclick="S.orgView=\'home\';renderOrg()">👤 بياناتي</button>'+extra+'</div>';
@@ -2957,6 +3090,7 @@ function idReviewCard(o,actions){
  return '<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)
   +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')
   +'<br>التليفون: '+esc(o.phone||'—')+' · الإيميل: '+esc(o.email||'مش مسجل')+' · '+idStatusBadge(o.idStatus)
+  +'<br>'+idExpiryLineHtml(o)
   +(o.idStatus==='rejected'&&o.idNote?'<br>سبب الرفض: '+esc(o.idNote):'')+'</div>'
   +'<div class="actions">'
   +(o.front_file?'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="viewPhoto('+jsArg(o.code)+',\'front\',this)">وش البطاقة</button>':'')
@@ -2983,6 +3117,62 @@ function idReviewSection(){
  html+='<h3 style="margin:18px 0 10px">❌ مرفوضة ('+(d.rejected||[]).length+')</h3>';
  html+=(d.rejected||[]).length?d.rejected.map(o=>idReviewCard(o,false)).join(''):'<div class="empty">مافيش بطاقات مرفوضة.</div>';
  return html+'</div>';
+}
+
+
+/* ---------- تاريخ انتهاء البطاقة: رفع / تسجيل / تجديد ---------- */
+function updateIdExpiryConfirm(value,confirmId){
+ const el=document.getElementById(confirmId);if(!el)return;
+ const iso=normIdExpiry(value);
+ el.textContent=iso?('التاريخ المختار: '+formatIdExpiry(iso)+' (يوم / شهر / سنة)'):'اختار التاريخ من الكاليندر زي ما هو مكتوب على البطاقة.';
+}
+function idExpiryFieldHtml(inputId,confirmId,value,draftKey){
+ return '<div class="field"><label>البطاقة سارية حتى</label>'
+  +'<input id="'+inputId+'" type="date" required value="'+esc(normIdExpiry(value))+'" '
+  +'oninput="S.'+draftKey+'=this.value;updateIdExpiryConfirm(this.value,\''+confirmId+'\')" '
+  +'onchange="S.'+draftKey+'=this.value;updateIdExpiryConfirm(this.value,\''+confirmId+'\')">'
+  +'<div class="id-expiry-confirm" id="'+confirmId+'">'
+  +(normIdExpiry(value)?'التاريخ المختار: '+esc(formatIdExpiry(value))+' (يوم / شهر / سنة)':'اختار التاريخ من الكاليندر زي ما هو مكتوب على البطاقة.')
+  +'</div></div>';
+}
+function idUploadCardHtml(u){
+ const exp=idExpiryStatus(u.idExpiry);
+ const renewing=idApproved(u)&&['expired','near','missing'].includes(exp.key);
+ const value=S.idExpiryInput||(renewing?'':normIdExpiry(u.idExpiry));
+ return '<div class="card" id="id-upload-card"><h3 style="margin-bottom:6px">صورة البطاقة الشخصية</h3>'
+  +'<p class="muted" style="margin-bottom:14px">'
+  +(renewing?'ارفع البطاقة الجديدة وش وضهر واختار تاريخ انتهائها من الكاليندر، ولجنة المعلومات هتراجعها وتعتمدها من جديد. خلي بالك: أول ما ترفع أول صورة جديدة، صلاحياتك وتسجيل الحضور هيقفوا لحد اعتماد البطاقة الجديدة.'
+    :'ارفع صورة البطاقة وش وضهر مرة واحدة واختار تاريخ انتهائها من الكاليندر، ولجنة المعلومات هتراجعها وتعتمدها، وبعدها تقدر تسجل في أي كامب من غير اعتماد كل مرة.')
+  +'</p>'+idStatusBanner(u)
+  +idExpiryFieldHtml('id-expiry-input','id-expiry-confirm',value,'idExpiryInput')
+  +'<div class="msg" id="id-msg"></div><div class="id-grid">'
+  +idBox('front','وش البطاقة',renewing?'':u.front_file)
+  +idBox('back','ضهر البطاقة',renewing?'':u.back_file)+'</div></div>';
+}
+function idExpirySaveCardHtml(u){
+ const approved=idApproved(u);
+ return '<div class="card" id="id-expiry-save-card"><h3 style="margin-bottom:6px">🪪 تاريخ انتهاء البطاقة</h3>'
+  +'<p class="muted" style="margin-bottom:14px">'
+  +(approved?'بطاقتك معتمدة، سجّل تاريخ انتهائها من الكاليندر من غير ما ترفع الصور تاني.'
+    :'بطاقتك لسه قيد المراجعة وتاريخ انتهائها مش مسجل، سجّله من الكاليندر من غير ما ترفع الصور تاني عشان الاعتماد ما يقفش.')
+  +'</p>'
+  +idExpiryFieldHtml('id-expiry-save-input','id-expiry-save-confirm',S.idExpirySaveInput,'idExpirySaveInput')
+  +'<div class="msg" id="id-expiry-save-msg"></div>'
+  +'<button type="button" class="btn" id="id-expiry-save-btn" onclick="saveIdExpiry(this)">حفظ تاريخ الانتهاء</button>'
+  +(approved?'<button type="button" class="btn btn-ghost" style="margin-top:10px" onclick="S.showIdRenewal=true;renderOrg();scrollToIdUpload()">بطاقتي انتهت فعلاً، هرّفع البطاقة الجديدة</button>':'')
+  +'</div>';
+}
+async function saveIdExpiry(btn){
+ const input=document.getElementById('id-expiry-save-input');
+ const check=validateIdExpiry(input?input.value:S.idExpirySaveInput);
+ if(!check.ok){showMsg('id-expiry-save-msg',check.error);toastError(check.error);if(input)input.focus();return;}
+ setBusy(btn,'جاري الحفظ...');toastLoading('جاري الحفظ...');
+ try{
+  const j=await callApi('idExpirySave',{idExpiry:check.iso});
+  if(j&&j.user)S.user=j.user;else if(S.user)S.user.idExpiry=normIdExpiry((j&&j.idExpiry)||check.iso);
+  S.idExpirySaveInput='';S.showIdRenewal=false;S.idExpiryData=null;saveCache();renderOrg();
+  toastOk('تم حفظ تاريخ انتهاء البطاقة ✓');
+ }catch(e){clearBusy(btn);showMsg('id-expiry-save-msg',e.message);toastError(e.message);}
 }
 
 /* ---------- organizer ---------- */
@@ -3098,8 +3288,10 @@ function reportsSection(){
   html+=card('⭐','تقييمات الكامب','تقييمات كل اللجان مجمعة باللجنة',"S.tab='evals';renderAdmin()");
   html+=card('⭐','تقييمات المستفيدين','تقييم المستفيدين وتقارير كل اللجان مجمعة باللجنة والكامب',"S.tab='benevals';renderAdmin()");
   html+=card('🧾','تقرير الحركات','مين عمل إيه وامتى على البرنامج',"S.tab='audit';renderAdmin()");
+  html+=card('🪪','تقرير انتهاء البطايق','أسماء المنظّمين وتواريخ انتهاء بطايقهم، الأقرب انتهاءً الأول',"S.tab='idexpiry';renderAdmin()");
  }else{
   if(canSeeAllowancesReport())html+=card('💰','تقرير البدلات',canViewIdCards()?'بدلات المنظّمين وكشف البطايق PDF وإكسيل':'بدلات المنظّمين PDF وإكسيل',"S.orgView='report';renderOrg()");
+  if(canSeeIdExpiryReport())html+=card('🪪','تقرير انتهاء البطايق','أسماء المنظّمين وتواريخ انتهاء بطايقهم، الأقرب انتهاءً الأول',"S.orgView='idexpiry';renderOrg()");
   if(canSeeBeneficiaries())html+=card('🎒','المستفيدين',isHallsHousingOnly()?'كشف التسكين من غير أرقام تليفون، اختار الكامب':(isPRHousingOnly()?'كشف التسكين لكل الكامبات، اختار الكامب':'كشف التسكين وبدلات الفروع PDF وإكسيل'),"S.orgView='beneficiaries';renderOrg()");
   if(canViewInventory())html+=card('📦','جرد اللجنة',isServicesLeader()?'جرد كل اللجان وتقرير الطباعة بالتوقيع':'جرد لجنتك السابق وتقرير الطباعة بالتوقيع',"S.orgView='inventory';renderOrg()");
   if(isLeader()||isHrFollower())html+=card('⭐','تقييمات الكامب',isLeader()?'تقييم أعضاء لجنتك والتقييمات المفتوحة ليك':'تقارير تقييمات اللجان اللي بتتابعها',"S.orgView='evals';renderOrg()");
@@ -3134,6 +3326,10 @@ function renderOrg(){
   app.innerHTML=topbar('⭐ تقييمات المستفيدين')+orgTabs('benevals')+benEvalSection();
   return;
  }
+ if(canSeeIdExpiryReport()&&S.orgView==='idexpiry'){
+  app.innerHTML=topbar('🪪 تقرير انتهاء البطايق')+orgTabs('idexpiry')+idExpiryReportSection();
+  return;
+ }
  if(isInfoLeader()&&S.orgView==='idreview'){
   app.innerHTML=topbar('🪪 مراجعة البطاقات')+orgTabs('idreview')+idReviewSection();
   return;
@@ -3146,7 +3342,7 @@ function renderOrg(){
  +'<div><div class="p-name">'+esc(u.name)+'</div><div class="p-code">الكود: <span dir="ltr">'+esc(u.code)+'</span></div></div></div>'
  +'<div class="chips"><span class="chip">'+dot(u.committee)+esc(u.committee||'—')+'</span><span class="chip">'+esc(u.committee_role||'عضو لجنة')+'</span></div></div>'
  +'<div class="profile-body"><div class="info-grid">'
- +info('اللجنة',u.committee)+info('الدور',u.committee_role)+info('الرقم القومي',u.nat_id)+info('رقم التليفون',u.phone)+info('الإيميل الإلكتروني',u.email||'مش مسجل — اطلب من الأدمن يضيفه')
+ +info('اللجنة',u.committee)+info('الدور',u.committee_role)+info('الرقم القومي',u.nat_id)+info('رقم التليفون',u.phone)+info('الإيميل الإلكتروني',u.email||'مش مسجل — اطلب من الأدمن يضيفه')+info('البطاقة سارية حتى',normIdExpiry(u.idExpiry)?formatIdExpiry(u.idExpiry)+' · '+idExpiryStatus(u.idExpiry).label:'مش مسجل')
  +'</div></div></div>';
  html+='<div class="card" style="padding:12px 16px"><button type="button" class="btn btn-ghost" style="width:100%" onclick="var b=document.getElementById(\'pw-box\');b.style.display=b.style.display===\'none\'?\'block\':\'none\'">🔑 تغيير الباسورد</button><div id="pw-box" style="display:none;margin-top:14px"><p class="muted" style="margin-bottom:14px">غيّر باسوردك في أي وقت. لو نسيته كلّم الأدمن يعملك باسورد مؤقت جديد.</p>'
  +'<div class="msg" id="my-pw-msg"></div><form onsubmit="return doChangePassword(event,false)">'
@@ -3155,13 +3351,16 @@ function renderOrg(){
  +pwField('my-confirm','تأكيد الباسورد الجديد','new-password','اكتبه تاني')
  +'<button class="btn" id="my-pw-btn">حفظ الباسورد الجديد</button></form></div></div>';
 
- if(!idApproved(u))html+='<div class="card" id="id-upload-card"><h3 style="margin-bottom:6px">صورة البطاقة الشخصية</h3><p class="muted" style="margin-bottom:14px">ارفع صورة البطاقة وش وضهر مرة واحدة، ولجنة المعلومات هتراجعها وتعتمدها، وبعدها تقدر تسجل في أي كامب من غير اعتماد كل مرة.</p>'
- +idStatusBanner(u)
- +'<div class="msg" id="id-msg"></div><div class="id-grid">'+idBox('front','وش البطاقة',u.front_file)+idBox('back','ضهر البطاقة',u.back_file)+'</div></div>';
+ const idExp=idExpiryStatus(u.idExpiry);
+ if(!idApproved(u)||idExp.key==='expired')html+=idUploadCardHtml(u);
+ else if(idExp.key==='missing')html+=S.showIdRenewal?idUploadCardHtml(u):idExpirySaveCardHtml(u);
+ else if(idExp.key==='near')html+=idUploadCardHtml(u);
+ if(u.idStatus==='pending'&&idExp.key==='missing'&&u.front_file&&u.back_file)html+=idExpirySaveCardHtml(u);
  if(idApproved(u)){
  html+='<div class="card"><h3 style="margin-bottom:12px">حضور كامب 🏕️</h3><div class="msg" id="att-msg"></div>';
  if(u.evalOverdue&&u.evalOverdue.length)html+='<div class="msg show msg-error" style="margin-bottom:12px">🔒 تسجيل حضورك مقفول عشان لسه ما قيّمتش أعضاء لجنتك اللي نزلوا كامب '+esc(u.evalOverdue[0].camp)+'، وآخر معاد كان الخميس '+esc(u.evalOverdue[0].deadline)+'. خلّص التقييم من تاب ⭐ تقييمات الكامب وهيتفتح التسجيل على طول.</div>';
- if(!S.camps.length)html+='<div class="empty">مافيش كامبات مفتوحة للتسجيل دلوقتي.<br>أول ما الأدمن يفتح كامب هيظهر هنا.</div>';
+ if(idExp.key==='expired')html+='<div class="empty">⛔ تسجيل الحضور مقفول عشان بطاقتك منتهية بتاريخ '+esc(formatIdExpiry(idExp.iso))+'. جدّد البطاقة وارفعها وش وضهر من الكارت اللي فوق، وبعد اعتمادها هيتفتح التسجيل.</div>';
+ else if(!S.camps.length)html+='<div class="empty">مافيش كامبات مفتوحة للتسجيل دلوقتي.<br>أول ما الأدمن يفتح كامب هيظهر هنا.</div>';
  else if(u.evalOverdue&&u.evalOverdue.length)html+='<div class="empty">خلّص تقييمات الكامب اللي فات الأول عشان تسجل في الكامب اللي بعده.</div>';
  else if(!open.length)html+='<div class="empty">انت مسجّل في كل الكامبات المفتوحة ✓</div>';
  else{
@@ -3195,16 +3394,21 @@ function compress(file){return new Promise((ok,no)=>{
 });}
 async function uploadId(side,input){
  const f=input.files[0];if(!f)return;
- if(S.user&&S.user.idStatus==='approved'){msg('id-msg','بطاقتك معتمدة أصلاً، مش محتاج ترفعها تاني.');return;}
+ const renewing=!!(S.user&&S.user.idStatus==='approved'&&['expired','near','missing'].includes(idExpiryStatus(S.user.idExpiry).key));
+ if(S.user&&S.user.idStatus==='approved'&&!renewing){msg('id-msg','بطاقتك معتمدة أصلاً، مش محتاج ترفعها تاني.');return;}
+ const expiryInput=document.getElementById('id-expiry-input');
+ const expCheck=validateIdExpiry(expiryInput?expiryInput.value:S.idExpiryInput);
+ if(!expCheck.ok){input.value='';showMsg('id-msg',expCheck.error);toastError(expCheck.error);if(expiryInput)expiryInput.focus();return;}
  if(!/^image\//.test(f.type||'')){msg('id-msg','ارفع صورة البطاقة بصيغة صورة.');toastError('ارفع صورة البطاقة بصيغة صورة.');return;}
  if(f.size>15*1024*1024){msg('id-msg','الصورة كبيرة أوي، ارفع صورة أصغر.');toastError('الصورة كبيرة أوي.');return;}
  msg('id-msg','جاري رفع الصورة…',true);toastLoading('جاري رفع الصورة...');
- try{const data=await compress(f);const j=await post('/api/photo',{side,data});S.user=j.user;saveCache();renderOrg();
+ try{const data=await compress(f);const j=await post('/api/photo',{side,data,idExpiry:expCheck.iso});S.user=j.user;if(S.user&&!normIdExpiry(S.user.idExpiry))S.user.idExpiry=expCheck.iso;S.idExpiryData=null;saveCache();renderOrg();
   const _m=j.warn||(S.user.idStatus==='pending'?'تم رفع الصورة ✓ وبطاقتك دلوقتي قيد مراجعة لجنة المعلومات ⏳':S.user.idStatus==='approved'?'تم رفع الصورة بنجاح ✓ وبطاقتك معتمدة':'تم رفع الصورة ✓ كمّل وش وضهر البطاقة عشان تروح للمراجعة');showMsg('id-msg',_m,!j.warn);j.warn?toastError(j.warn):toastOk('تم رفع الصورة ✓');}
  catch(e){showMsg('id-msg',e.message);toastError(e.message);}
 }
 async function submitAtt(e){e.preventDefault();
  if(!S.user||S.user.idStatus!=='approved'){msg('att-msg','تسجيل الحضور بيفتح بعد اعتماد البطاقة من لجنة المعلومات.');return false;}
+ if(idExpiryStatus(S.user.idExpiry).key==='expired'){const m=idExpiryAttendanceMessage(S.user.idExpiry,true);msg('att-msg',m);toastError(m);scrollToIdUpload();return false;}
  if(S.user.evalOverdue&&S.user.evalOverdue.length){msg('att-msg','تسجيل حضورك مقفول لحد ما تخلّص تقييمات الكامب اللي فات.');return false;}
  const branch=document.getElementById('att-branch').value.trim();
  if(!branch){msg('att-msg','اكتب فرعك.');document.getElementById('att-branch').focus();return false;}
@@ -4269,6 +4473,110 @@ function reportSection(){
 
 
 
+/* ---------- تقرير انتهاء البطايق (الأدمن + كل لجنة المعلومات) ---------- */
+async function loadIdExpiryReport(){
+ if(!canSeeIdExpiryReport())return;
+ if(S.idExpiryLoading)return;const gen=SESSION_GEN;S.idExpiryLoading=true;S.idExpiryError='';
+ try{const j=await callApi('idExpiryReport');if(gen!==SESSION_GEN)return;
+  if(Array.isArray(j.orgs))S.idExpiryData=j.orgs;
+  else if(!S.idExpiryData)S.idExpiryError='الرد رجع ناقص، جرّب تاني.';}
+ catch(e){S.idExpiryError=e.message||'مش قادر أحمّل تقرير انتهاء البطايق دلوقتي.';}
+ S.idExpiryLoading=false;
+ if(S.admin)renderAdmin();else if(S.orgView==='idexpiry')renderOrg();
+}
+function idExpiryReportRows(){
+ return (S.idExpiryData||[]).slice().sort((a,b)=>{
+  const ea=normIdExpiry(a.idExpiry),eb=normIdExpiry(b.idExpiry);
+  if(ea&&eb&&ea!==eb)return ea<eb?-1:1;
+  if(ea&&!eb)return -1;
+  if(!ea&&eb)return 1;
+  return String(a.name||'').localeCompare(String(b.name||''),'ar');
+ });
+}
+function filteredIdExpiryRows(){
+ return idExpiryReportRows().filter(o=>{
+  const st=idExpiryStatus(o.idExpiry);
+  return searchMatches([o.name,o.code,o.committee,o.committee_role||o.role,st.label,
+   formatIdExpiry(o.idExpiry),normIdExpiry(o.idExpiry)].join(' '),S.idExpirySearch);
+ });
+}
+function idExpiryCounts(rows){
+ const c={total:rows.length,expired:0,near:0,valid:0,missing:0};
+ rows.forEach(o=>{c[idExpiryStatus(o.idExpiry).key]++;});
+ return c;
+}
+function idExpiryCountsText(rows){
+ const c=idExpiryCounts(rows);
+ return 'المنظّمين: '+c.total+' · منتهية: '+c.expired+' · قربت تنتهي: '+c.near
+  +' · سارية: '+c.valid+' · مش مسجل: '+c.missing;
+}
+function idExpiryReportSection(){
+ if(!canSeeIdExpiryReport())
+  return '<div class="card"><div class="empty">تقرير انتهاء البطايق متاح للأدمن ولجنة المعلومات بس.</div></div>';
+ let html='<div class="card"><h3 style="margin-bottom:6px">🪪 تقرير انتهاء البطايق</h3>'
+  +'<p class="muted" style="margin-bottom:12px">أسماء المنظّمين وتواريخ انتهاء بطايقهم، مرتبين الأقرب انتهاءً الأول واللي مش مسجل تاريخهم في الآخر. «قربت تنتهي» يعني فاضل 90 يوم أو أقل.</p>'
+  +'<div class="msg" id="idexpiry-msg"></div>'
+  +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-bottom:12px" onclick="loadIdExpiryReport()">🔄 تحديث</button>';
+ if(S.idExpiryError&&!S.idExpiryData)
+  return html+'<div class="msg show msg-error">'+esc(S.idExpiryError)+'</div>'
+   +'<button class="btn" onclick="S.idExpiryError=\'\';loadIdExpiryReport()">حاول تاني</button></div>';
+ if(S.idExpiryLoading||!S.idExpiryData){
+  if(!S.idExpiryLoading&&!S.idExpiryError)setTimeout(loadIdExpiryReport,0);
+  return html+'<div class="loading-box"><span class="spinner"></span>جاري تحميل تقرير انتهاء البطايق...</div></div>';
+ }
+ const rows=filteredIdExpiryRows();
+ const renderFn=S.admin?'renderAdmin()':'renderOrg()';
+ html+='<div class="total-line">'+esc(idExpiryCountsText(rows))+'</div>'
+  +'<div class="search-box field" id="idexpiry-search"><input id="idexpiry-search-input" '
+  +'placeholder="ابحث بالاسم أو الكود أو اللجنة أو الحالة" value="'+esc(S.idExpirySearch)+'" '
+  +'oninput="S.idExpirySearch=this.value;'+renderFn+';const i=document.getElementById(\'idexpiry-search-input\');'
+  +'if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}"></div>'
+  +'<div class="btn-row" style="margin-bottom:14px">'
+  +'<button class="btn" style="flex:1" onclick="downloadIdExpiryExcel()">تنزيل إكسيل</button>'
+  +'<button class="btn btn-accent" style="flex:1" onclick="printIdExpiryReport()">طباعة / PDF</button></div>';
+ if(S.idExpiryError)html+='<div class="msg show msg-error" style="margin-bottom:12px">⚠️ '+esc(S.idExpiryError)+' اللي ظاهر ممكن يكون قديم.</div>';
+ if(!rows.length)html+='<div class="empty">مافيش منظّمين مطابقين لبحثك.</div>';
+ else html+='<div class="table-scroll"><table><thead><tr><th>#</th><th>الاسم</th><th>الكود</th><th>اللجنة</th><th>الدور</th><th>سارية حتى</th><th>الحالة</th></tr></thead><tbody>'
+  +rows.map((o,i)=>'<tr><td>'+(i+1)+'</td><td><b>'+esc(o.name)+'</b></td><td dir="ltr">'+esc(o.code)+'</td>'
+   +'<td>'+dot(o.committee)+' '+esc(o.committee||'—')+'</td><td>'+esc(o.committee_role||o.role||'—')+'</td>'
+   +'<td dir="ltr" style="white-space:nowrap">'+esc(formatIdExpiry(o.idExpiry))+'</td>'
+   +'<td>'+idExpiryStatusHtml(o.idExpiry)+'</td></tr>').join('')
+  +'</tbody></table></div>';
+ return html+'</div>';
+}
+function printIdExpiryReport(){
+ if(!canSeeIdExpiryReport()){toastError('تقرير انتهاء البطايق مش مفتوح ليك.');return;}
+ if(!S.idExpiryData){toastError('التقرير لسه بيتحمّل، استنى لحظة وجرّب تاني.');loadIdExpiryReport();return;}
+ const rows=filteredIdExpiryRows();
+ document.getElementById('print-area').innerHTML=printWatermarkHtml()+'<div class="p-head">'+reportLogoImgHtml()
+  +'<div class="p-title"><h2>كامب 48 محافظات — تقرير انتهاء البطايق</h2>'
+  +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
+  +'<div class="p-meta">'+esc(formatIdExpiry(cairoTodayISO()))+'</div></div>'
+  +'<table class="sig-table"><colgroup>'
+  +[5,28,12,17,12,13,13].map(w=>'<col style="width:'+w+'%">').join('')+'</colgroup>'
+  +'<thead><tr><th>#</th><th>الاسم</th><th>الكود</th><th>اللجنة</th><th>الدور</th><th>سارية حتى</th><th>الحالة</th></tr></thead><tbody>'
+  +rows.map((o,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(o.name)+'</td><td class="txt">'+esc(o.code)+'</td>'
+   +'<td>'+esc(o.committee||'—')+'</td><td>'+esc(o.committee_role||o.role||'—')+'</td>'
+   +'<td class="txt">'+esc(formatIdExpiry(o.idExpiry))+'</td><td>'+esc(idExpiryStatus(o.idExpiry).label)+'</td></tr>').join('')
+  +'</tbody></table><div class="p-total">'+esc(idExpiryCountsText(rows))+'</div>';
+ printWhenReady();
+}
+function downloadIdExpiryExcel(){
+ if(!canSeeIdExpiryReport()){toastError('تقرير انتهاء البطايق مش مفتوح ليك.');return;}
+ if(!S.idExpiryData){toastError('التقرير لسه بيتحمّل، استنى لحظة وجرّب تاني.');loadIdExpiryReport();return;}
+ const rows=filteredIdExpiryRows();
+ const xrows=[xHeaderRow(['#','الاسم','الكود','اللجنة','الدور','سارية حتى','الحالة'])];
+ rows.forEach((o,i)=>xrows.push({h:24,cells:[xNum(i+1,'center'),xCell(o.name,'bold'),
+  xCell(o.code,'textCenter'),xCell(o.committee||''),xCell(o.committee_role||o.role||''),
+  xCell(formatIdExpiry(o.idExpiry),'textCenter'),xCell(idExpiryStatus(o.idExpiry).label,'textCenter')]}));
+ xrows.push({h:28,cells:[xCell(idExpiryCountsText(rows),'total',7)]});
+ downloadXlsx('camp48-id-expiry-report.xlsx',
+  [{name:'تقرير انتهاء البطايق',title:'كامب 48 محافظات — تقرير انتهاء البطايق',
+    cols:[6,34,16,20,16,16,16],rows:xrows,freeze:1}]);
+ toastOk('تم تنزيل تقرير انتهاء البطايق إكسيل ✓');
+}
+
+
 /* ---------- المستفيدين ---------- */
 function isInfoCommittee(){return !!(S.user&&idApproved()&&S.user.committee==='لجنة المعلومات');}
 function canManageCamps(){return !!(S.admin||isInfoCommittee());}
@@ -5003,13 +5311,13 @@ function downloadAuditExcel(){
 
 function renderAdmin(){
  if(!S.admin){if(S.user)renderOrg();else renderLogin();return;}
- const tabs=[['orgs','👥 المنظّمين'],['camps','🏕️ الكامبات'],['att','💰 البدلات'],['beneficiaries','🎒 المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['benevals','⭐ تقييمات المستفيدين'],['idreview','🪪 مراجعة البطاقات'],['import','📥 استيراد'],['settings','⚙️ الإعدادات'],['reports','📊 التقارير']];
+ const tabs=[['orgs','👥 المنظّمين'],['camps','🏕️ الكامبات'],['att','💰 البدلات'],['beneficiaries','🎒 المستفيدين'],['inventory','📦 جرد اللجنة'],['audit','🧾 تقرير الحركات'],['evals','⭐ تقييمات الكامب'],['benevals','⭐ تقييمات المستفيدين'],['idreview','🪪 مراجعة البطاقات'],['idexpiry','🪪 انتهاء البطايق'],['import','📥 استيراد'],['settings','⚙️ الإعدادات'],['reports','📊 التقارير']];
  let html=topbar('لوحة الأدمن');
  html+='<div class="stats"><div class="stat s1"><div class="n">'+S.orgs.length+'</div><div class="l">منظّم</div></div>'
  +'<div class="stat s2"><div class="n">'+S.allCamps.length+'</div><div class="l">كامب</div></div>'
  +'<div class="stat s3"><div class="n">'+money(S.total)+'</div><div class="l">إجمالي البدلات</div></div></div>';
  html+='<div class="tabs">'+tabs.map(t=>'<button class="'+(S.tab===t[0]?'active':'')+'" onclick="S.tab=\''+t[0]+'\';renderAdmin()">'+t[1]+'</button>').join('')+'</div>';
- html+={orgs:tabOrgs,camps:tabCamps,att:tabAtt,beneficiaries:beneficiariesSection,inventory:inventorySection,audit:auditSection,evals:tabEvals,benevals:benEvalSection,idreview:idReviewSection,import:tabImport,settings:tabSettings,reports:reportsSection}[S.tab]();
+ html+={orgs:tabOrgs,camps:tabCamps,att:tabAtt,beneficiaries:beneficiariesSection,inventory:inventorySection,audit:auditSection,evals:tabEvals,benevals:benEvalSection,idreview:idReviewSection,idexpiry:idExpiryReportSection,import:tabImport,settings:tabSettings,reports:reportsSection}[S.tab]();
  app.innerHTML=html;
 }
 function committeeOptions(sel){return COMMITTEES.map(c=>'<option '+(c===sel?'selected':'')+'>'+esc(c)+'</option>').join('');}
@@ -5335,7 +5643,7 @@ function allowancesSection(readOnly){
  if(!S.entries.length)html+='<div class="empty">مافيش تسجيلات بدلات لسه.</div>';
  else html+='<div class="table-scroll att-scroll"><table class="att-table"><thead><tr><th>الاسم</th><th>اللجنة / الدور</th><th>الفرع</th><th>البدلات</th>'
   +(readOnly?'':'<th></th>')+'</tr></thead><tbody>'
-  +sortedEntries().map(r=>'<tr><td><b>'+esc(r.name)+'</b><div class="muted">كامب '+esc(r.camp_no)+' · '+esc(r.code||'')+'<br><span class="phone-num">'+esc(r.phone)+'</span><br>'+esc(r.when||'')+'</div></td>'
+  +sortedEntries().map(r=>'<tr><td><b>'+esc(r.name)+'</b><div class="muted">كامب '+esc(r.camp_no)+' · '+esc(r.code||'')+'<br><span class="phone-num">'+esc(entryPhone(r))+'</span><br>'+esc(r.when||'')+'</div></td>'
    +'<td>'+dot(r.committee)+' '+esc(r.committee||'—')+'<br>'+roleBadge(r.committee_role)+'</td>'
    +'<td>'+esc(r.branch)+'</td><td class="allow-cell"><b>'+money(r.allowance_num!=null?r.allowance_num:r.allowances)+'</b></td>'
    +(readOnly?'':'<td><button class="btn btn-danger btn-sm" style="width:auto" onclick="delEntry('+numArg(r.id)+')">حذف</button></td>')+'</tr>').join('')
