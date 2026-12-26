@@ -666,7 +666,7 @@ try{
   if(themeMq.addEventListener)themeMq.addEventListener('change',onSystemTheme);
   else if(themeMq.addListener)themeMq.addListener(onSystemTheme);
 }catch(e){}
-function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benLoadedAt:0,benLoadedCamps:{},benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:'',proxyError:'',restaurantCounts:null,restaurantCountsLoading:false,restaurantCountsError:'',restaurantCountsCamp:'',housingOrgs:null,housingPermLoading:false,housingPermError:'',attError:'',idExpiryData:null,idExpiryLoading:false,idExpiryError:'',idExpirySearch:'',idExpiryInput:'',idExpirySaveInput:'',showIdRenewal:false,proxyBenDraft:null,proxyAttDraft:null,allowanceRules:null,allowanceRulesError:'',invDrafts:{},evalDraftCamp:'',benEvalDraftTouched:false};}
+function freshState(){return {user:null,camps:[],att:[],branches:[],admin:false,tab:'orgs',orgs:[],allCamps:[],entries:[],total:0,entryCamp:'',editing:null,state:null,search:'',orgView:'home',evalData:null,evalCamp:'',evalDraft:{},evalCritCommittee:'',evalCritDraft:null,evalLoading:false,evalError:'',idReviewData:null,idReviewLoading:false,idReviewError:'',reportEntries:null,reportLoading:false,reportError:'',loginMode:'org',editingCamp:null,beneficiaries:null,benLoading:false,benError:'',benLoadedAt:0,benLoadedCamps:{},benCamp:'',benSearch:'',benEditingRow:null,benEditingOldIdNumber:null,permOrgs:null,permLoading:false,permError:'',permSearch:'',auditMoves:null,auditLoading:false,auditError:'',auditSearch:'',auditUser:'',auditAction:'',auditDate:'',invData:null,invLoading:false,invError:'',invCamp:'',invCommittee:'',invItems:null,invDraftKey:'',proxyOrgs:null,proxyLoading:false,benEvalCamp:'',benEvalReportCamp:'',benEvalId:'',benEvalSearch:'',benEvalRows:null,benEvalNotes:'',benEvalSavedKey:'',benEvalEvals:null,benEvalLoading:false,benEvalError:'',benEvalOrgs:null,benEvalPermLoading:false,benEvalPermError:'',benEvalPermSearch:'',lastImport:null,invMembersError:'',proxyError:'',restaurantCounts:null,restaurantCountsLoading:false,restaurantCountsError:'',restaurantCountsCamp:'',housingOrgs:null,housingPermLoading:false,housingPermError:'',attError:'',idExpiryData:null,idExpiryLoading:false,idExpiryError:'',idExpirySearch:'',idExpiryInput:'',idExpirySaveInput:'',showIdRenewal:false,proxyBenDraft:null,proxyAttDraft:null,allowanceRules:null,allowanceRulesError:'',orgBulkSel:{},benBulkSel:{},invDrafts:{},evalDraftCamp:'',benEvalDraftTouched:false};}
 let S=freshState();
 let BEN=null;try{BEN=JSON.parse(localStorage.getItem('camp48_beneficiary')||'null');}catch(e){BEN=null;}
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1090,6 +1090,7 @@ async function callApi(action,payload){
    const camp=String(payload.camp||(b?b.camp:'')||'').trim();
    const idNumber=String(payload.idNumber||(b?b.idNumber:'')||'').trim();
    return rawLive('aBeneficiaryDel',{row:payload.row,camp,idNumber,confirmCode:payload.confirmCode});}
+  case 'aBeneficiariesBulkDel':return rawLive('aBeneficiariesBulkDel',{items:payload.items||[]});
   case 'requestDeleteCode':return rawLive('requestDeleteCode',payload,30000);
   case 'setBeneficiaryDeletePerm':{const j=await rawLive('setBeneficiaryDeletePerm',{code:payload.code,allowed:!!payload.allowed});
    return Object.assign({},j,{orgs:Array.isArray(j.orgs)?j.orgs.map(normOrg):undefined});}
@@ -1185,6 +1186,7 @@ async function callApi(action,payload){
    return{ok:true,orgs:Array.isArray(j.orgs)?j.orgs.map(normOrg):undefined};
   }
   case 'aOrgDel':{const code=payload.code||codeForId(payload.id);if(!code)throw new Error('المنظّم ده مش ظاهر في القائمة دلوقتي، حدّث الصفحة وجرّب تاني.');const j=await rawLive('aOrgDel',{code,confirmCode:payload.confirmCode});return{ok:true,orgs:Array.isArray(j.orgs)?j.orgs.map(normOrg):undefined};}
+  case 'aOrgsBulkDel':{const j=await rawLive('aOrgsBulkDel',{codes:payload.codes||[]});return{ok:true,deleted:j.deleted||[],orgs:Array.isArray(j.orgs)?j.orgs.map(normOrg):undefined};}
   case 'aOrgReset':{
    const code=payload.code||codeForId(payload.id);
    if(!code)throw new Error('المنظّم ده مش ظاهر في القائمة دلوقتي، حدّث الصفحة وجرّب تاني.');
@@ -1274,6 +1276,7 @@ async function post(path,body){
   case '/api/a/org':return callApi('aOrgAdd',body);
   case '/api/a/org/upd':return callApi('aOrgUpd',body);
   case '/api/a/org/del':return callApi('aOrgDel',body);
+  case '/api/a/org/bulk-del':return callApi('aOrgsBulkDel',body);
   case '/api/a/org/reset-password':return callApi('aOrgReset',body);
   case '/api/a/orgs':return callApi('aImport',body);
   case '/api/a/camp':return callApi('aCampAdd',body);
@@ -2536,6 +2539,21 @@ async function mockApi(action,p){
    db.beneficiaries=db.beneficiaries.filter(b=>b!==rec);
    mockSave(db);return{ok:true,beneficiaries:db.beneficiaries.slice()};
   }
+  case 'aBeneficiariesBulkDel':{
+   const viewer=myOrg();
+   if(!sess.admin&&!(viewer&&viewer.active&&viewer.idStatus==='approved'
+    &&((viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||''))
+     ||(viewer.canDeleteBeneficiaries&&(viewer.committee==='لجنة المعلومات'||(viewer.committee==='اللجنة الفنية'&&/ليدر/.test(viewer.committee_role||'')))))))
+    fail('حذف المستفيدين للأدمن وليدر لجنة المعلومات واللي معاهم الصلاحية من المعلومات أو ليدر الفنية بس.');
+   const items=[...new Map((p.items||[]).map(x=>[String(x.row),x])).values()];
+   if(!items.length)fail('اختار مستفيد واحد على الأقل للحذف.');
+   const recs=items.map(x=>db.beneficiaries.find(b=>String(b.row)===String(x.row)
+    &&String(b.camp)===String(x.camp||'').trim()&&String(b.idNumber).trim()===String(x.idNumber||'').trim()));
+   if(recs.some(r=>!r))fail('بيانات مستفيد اتغيرت، ما اتحذفش حد. حدّث الصفحة وحاول تاني.');
+   const deleted=recs.map(r=>({row:r.row,camp:r.camp,idNumber:r.idNumber,name:r.name}));
+   db.beneficiaries=db.beneficiaries.filter(b=>!recs.includes(b));
+   mockSave(db);return{ok:true,deleted,beneficiaries:db.beneficiaries.slice()};
+  }
   case 'inventoryList':case 'inventorySave':case 'setInventoryPerm':{
    const viewer=myOrg();
    const leaderM=!!(viewer&&viewer.idStatus==='approved'&&/ليدر/.test(viewer.committee_role||''));
@@ -2656,6 +2674,18 @@ async function mockApi(action,p){
    db.orgs=db.orgs.filter(x=>x!==o);
    Object.keys(db.sessions).forEach(t=>{if(db.sessions[t].code===o.code)delete db.sessions[t];});
    mockSave(db);return{ok:true,orgs:db.orgs.map(mockOrgView)};
+  }
+  case 'aOrgsBulkDel':{
+   needAdmin();
+   const codes=[...new Set((p.codes||[]).map(c=>String(c||'').trim()).filter(Boolean))];
+   if(!codes.length)fail('اختار منظّم واحد على الأقل للحذف.');
+   if(codes.some(c=>c.toLowerCase()==='admin'))fail('ما ينفعش تحذف الأدمن.');
+   const missing=codes.filter(c=>!db.orgs.some(o=>o.code===c));
+   if(missing.length)fail('أكواد مش موجودة، ما اتحذفش حد: '+missing.join('، '));
+   const deleted=db.orgs.filter(o=>codes.includes(o.code)).map(o=>({code:o.code,name:o.name}));
+   db.orgs=db.orgs.filter(o=>!codes.includes(o.code));
+   Object.keys(db.sessions).forEach(t=>{if(codes.includes(db.sessions[t].code))delete db.sessions[t];});
+   mockSave(db);return{ok:true,deleted,orgs:db.orgs.map(mockOrgView)};
   }
   case 'aOrgUpd':{
    needAdmin();
@@ -3026,7 +3056,7 @@ function benDeletePermSection(){
   +(S.admin?'renderAdmin()':'renderOrg()')+';const i=document.querySelector(\'#ben-perm-search input\');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}" id="ben-perm-search-input"></div>';
  html=html.replace('class="search-box field"','class="search-box field" id="ben-perm-search"');
  if(!list.length)html+='<div class="empty">مافيش منظّمين مطابقين.</div>';
- html+=list.map(o=>'<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)+' '+benDeleteBadge(o)
+ html+=list.map(o=>'<div class="list-item"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" class="org-bulk-check" '+(S.orgBulkSel&&S.orgBulkSel[o.code]?'checked ':'')+'onchange="toggleOrgSel('+jsArg(o.code)+',this.checked)" style="width:20px;height:20px"> <span><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)+' '+benDeleteBadge(o)
   +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')+'</div>'
   +'<div class="actions"><button class="btn '+(o.canDeleteBeneficiaries?'btn-danger':'btn-ghost')+' btn-sm" style="width:auto" onclick="toggleBenDeletePerm('+jsArg(o.code)+','+(o.canDeleteBeneficiaries?'false':'true')+',this)">'
   +(o.canDeleteBeneficiaries?'سحب صلاحية الحذف':'إعطاء صلاحية الحذف')+'</button></div></div>').join('');
@@ -3195,7 +3225,7 @@ async function doIdReview(code,approve,btn){
  }catch(e){if(prev)S.idReviewData=prev;if(S.admin)renderAdmin();else renderOrg();showMsg('idreview-msg',e.message);toastError(e.message);}
 }
 function idReviewCard(o,actions){
- return '<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)
+ return '<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)+'</span></label>'
   +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')
   +'<br>التليفون: '+esc(o.phone||'—')+' · الإيميل: '+esc(o.email||'مش مسجل')+' · '+idStatusBadge(o.idStatus)
   +'<br>'+idExpiryLineHtml(o)
@@ -5072,8 +5102,12 @@ function beneficiariesSection(){
   +'<button class="btn" style="flex:1" onclick="downloadBeneficiariesExcel(\'housing\')">🏠 كشف التسكين إكسيل</button></div>'
   +(housingOnly?'':'<div class="btn-row" style="margin-bottom:14px"><button class="btn btn-accent" style="flex:1" onclick="printBeneficiaries(\'allowances\')">💰 بدلات الفروع PDF</button>'
   +'<button class="btn" style="flex:1" onclick="downloadBeneficiariesExcel(\'allowances\')">💰 بدلات الفروع إكسيل</button></div>');
+ if(canDeleteBeneficiaries()&&list.length){const selBen=Object.keys(S.benBulkSel||{}).filter(r=>S.benBulkSel[r]).length;
+  html+='<div class="btn-row" style="margin-bottom:12px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="selectVisibleBens()">☑️ تحديد الظاهرين</button>'
+  +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="clearBenSel()">إلغاء التحديد</button>'
+  +'<button type="button" class="btn btn-danger btn-sm" style="width:auto" '+(selBen?'':'disabled ')+'onclick="bulkDelBeneficiaries()">🗑️ حذف المحددين ('+selBen+')</button></div>';}
  if(!list.length)html+='<div class="empty">مافيش مستفيدين مطابقين لسه.</div>';
- else html+=list.map(b=>'<div class="list-item"><b>'+esc(b.name)+'</b>'
+ else html+=list.map(b=>'<div class="list-item">'+(canDeleteBeneficiaries()?'<label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" class="ben-bulk-check" '+(S.benBulkSel&&S.benBulkSel[b.row]?'checked ':'')+'onchange="toggleBenSel('+jsArg(b.row)+',this.checked)" style="width:20px;height:20px"> <span><b>'+esc(b.name)+'</b></span></label>':'<b>'+esc(b.name)+'</b>')
   +'<div class="muted">كامب '+esc(b.camp)+' · ID: '+esc(b.idNumber)+' · النوع: '+esc(normGender(b.gender)||'غير مسجل')+' · الفرع: '+esc(b.branch)
   +(noPhone?'':'<br>التليفون: <span class="phone-num">'+esc(b.phone)+'</span>')+(housingOnly?'':' · البدلات: '+money(b.allowances))
   +(b.companions&&b.companions.length?'<br>المرافقين: '+esc(b.companions.map((c,i)=>c+((b.companionGenders||[])[i]?' ('+(b.companionGenders||[])[i]+')':'')).join('، ')):'')
@@ -5179,6 +5213,22 @@ async function askDeleteCode(kind,target,label){
  if(!code||!code.trim()){toast('اتلغى الحذف، ما اتحذفش حاجة.');return null;}
  return code.trim();
 }
+function benRerender(){if(S.admin)renderAdmin();else renderOrg();}
+function toggleBenSel(row,on){if(!S.benBulkSel)S.benBulkSel={};if(on)S.benBulkSel[row]=true;else delete S.benBulkSel[row];benRerender();}
+function selectVisibleBens(){if(!canDeleteBeneficiaries())return;if(!S.benBulkSel)S.benBulkSel={};filteredBeneficiaries().forEach(b=>S.benBulkSel[b.row]=true);benRerender();}
+function clearBenSel(){S.benBulkSel={};benRerender();}
+async function bulkDelBeneficiaries(){
+ if(!canDeleteBeneficiaries()){toastError('حذف المستفيدين للأدمن وليدر لجنة المعلومات واللي معاهم الصلاحية من المعلومات أو ليدر الفنية بس.');return;}
+ const rows=Object.keys(S.benBulkSel||{}).filter(r=>S.benBulkSel[r]);
+ const targets=(S.beneficiaries||[]).filter(b=>rows.includes(String(b.row)));
+ if(!targets.length){toastError('حدّد مستفيد واحد على الأقل.');return;}
+ if(!confirm('تحذف '+targets.length+' مستفيد نهائياً؟\n\n'+targets.map(b=>'• '+b.name+' (كامب '+b.camp+' · ID '+b.idNumber+')').join('\n')+'\n\nالحذف ده مش هيترجع.'))return;
+ toastLoading('جاري حذف '+targets.length+' مستفيد...');
+ try{await callApi('aBeneficiariesBulkDel',{items:targets.map(b=>({row:b.row,camp:b.camp,idNumber:b.idNumber}))});
+  S.beneficiaries=(S.beneficiaries||[]).filter(b=>!rows.includes(String(b.row)));
+  S.benBulkSel={};benRerender();
+  showMsg('ben-admin-msg','تم حذف '+targets.length+' مستفيد نهائياً ✓',true);toastOk('تم الحذف الجماعي ✓');}
+ catch(e){showMsg('ben-admin-msg',e.message);toastError(e.message);}}
 async function delBeneficiary(row,btn){
  if(!canDeleteBeneficiaries()){
   toastError(S.user&&(S.user.committee==='لجنة PR'||S.user.committee==='لجنة القاعات')?'صلاحيتك كشف التسكين بس، من غير حذف مستفيدين.'
@@ -5538,7 +5588,11 @@ function tabOrgs(){
  +'</div></form></div>';
  const q=S.search.trim();
  const list=S.orgs.filter(o=>!q||(o.name+o.code+(o.committee||'')+(o.phone||'')+(o.email||'')).toLowerCase().includes(q.toLowerCase()));
+ const selCount=Object.keys(S.orgBulkSel||{}).filter(c=>S.orgBulkSel[c]).length;
  html+='<div class="card"><h3 style="margin-bottom:12px">المنظّمين ('+list.length+')</h3>'
+ +'<div class="btn-row" style="margin-bottom:12px;flex-wrap:wrap"><button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="selectVisibleOrgs()">☑️ تحديد الظاهرين</button>'
+ +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="clearOrgSel()">إلغاء التحديد</button>'
+ +'<button type="button" class="btn btn-danger btn-sm" style="width:auto" '+(selCount?'':'disabled ')+'onclick="bulkDelOrgs()">🗑️ حذف المحددين ('+selCount+')</button></div>'
  +'<div class="search-box field" id="org-search"><input id="org-search-input" placeholder="ابحث بالاسم أو الكود أو اللجنة أو التليفون أو الإيميل" value="'+esc(S.search)+'" oninput="S.search=this.value;renderAdmin();const i=document.getElementById(\'org-search-input\');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}"></div>';
  if(!list.length)html+='<div class="empty">مافيش منظّمين مطابقين لبحثك.</div>';
  html+=list.map(o=>'<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)
@@ -5656,6 +5710,20 @@ async function submitResetPw(e){
  }
  return false;
 }
+function toggleOrgSel(code,on){if(!S.orgBulkSel)S.orgBulkSel={};if(on)S.orgBulkSel[code]=true;else delete S.orgBulkSel[code];renderAdmin();}
+function selectVisibleOrgs(){if(!S.admin)return;const q=S.search.trim().toLowerCase();if(!S.orgBulkSel)S.orgBulkSel={};S.orgs.filter(o=>!q||(o.name+o.code+(o.committee||'')+(o.phone||'')+(o.email||'')).toLowerCase().includes(q)).forEach(o=>S.orgBulkSel[o.code]=true);renderAdmin();}
+function clearOrgSel(){S.orgBulkSel={};renderAdmin();}
+async function bulkDelOrgs(){if(!S.admin){toastError('الحذف الجماعي للأدمن بس.');return;}
+ const codes=Object.keys(S.orgBulkSel||{}).filter(c=>S.orgBulkSel[c]);
+ const targets=S.orgs.filter(o=>codes.includes(o.code));
+ if(!targets.length){toastError('حدّد منظّم واحد على الأقل.');return;}
+ if(!confirm('تحذف '+targets.length+' منظّم نهائياً؟\n\n'+targets.map(o=>'• '+o.name+' ('+o.code+')').join('\n')+'\n\nمش هيقدروا يدخلوا تاني، وسجلات بدلاتهم وتقييماتهم القديمة هتفضل في الشيت.'))return;
+ toastLoading('جاري حذف '+targets.length+' منظّم...');
+ try{const j=await post('/api/a/org/bulk-del',{codes:targets.map(o=>o.code)});
+  if(Array.isArray(j.orgs))S.orgs=j.orgs;else S.orgs=S.orgs.filter(o=>!codes.includes(o.code));
+  S.orgBulkSel={};saveCache();renderAdmin();
+  showMsg('org-msg','تم حذف '+targets.length+' منظّم نهائياً ✓',true);toastOk('تم الحذف الجماعي ✓');}
+ catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
 async function delOrg(id){if(!S.admin){toastError('حذف المنظّم للأدمن بس.');return;}const o=S.orgs.find(x=>x.id===id);if(!o)return;if(!confirm('تحذف '+o.name+' نهائياً؟\nهيتمسح المنظّم نهائياً ومش هيقدر يدخل تاني.\nسجلات بدلاته وتقييماته القديمة هتفضل موجودة في الشيت.'))return;try{const confirmCode=await askDeleteCode('organizer',o.code,o.name);if(!confirmCode)return;toastLoading('جاري الحذف...');const j=await post('/api/a/org/del',{id,code:o.code,confirmCode});if(Array.isArray(j.orgs)&&(j.orgs.length||S.orgs.length<=1))S.orgs=j.orgs;else S.orgs=S.orgs.filter(x=>x.id!==id);saveCache();renderAdmin();showMsg('org-msg','تم حذف '+o.name+' نهائياً ✓',true);toastOk('تم الحذف ✓');}catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
 function renderCampsContext(){if(S.admin)renderAdmin();else renderOrg();}
 let infoCampsLoading=false,infoCampsError='',infoCampsLoaded=false;
