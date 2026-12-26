@@ -451,7 +451,7 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
   #print-area table{width:100%;border-collapse:collapse;font-size:12.5px}
   #print-area thead{display:table-header-group}
   #print-area tr{page-break-inside:avoid}
-  #print-area th,#print-area td{border:1px solid #999;padding:6px 8px;text-align:right;color:#000}
+  #print-area th,#print-area td{border:1px solid #999;padding:6px 8px;text-align:center;vertical-align:middle;color:#000}
   #print-area td.txt,#print-area td.phone,#print-area td.num{color:#000}
   #print-area th{background:#e8f3e8}
   #print-area td.sig{height:46px;min-width:175px;width:24%}
@@ -459,9 +459,9 @@ td .phone-num{direction:ltr;unicode-bidi:embed;white-space:nowrap;font-size:12.5
   #print-area table.sig-table{table-layout:fixed}
   #print-area td.phone,#print-area td.txt{direction:ltr;text-align:center;white-space:nowrap}
   #print-area th{text-align:center}
-  #print-area .p-total{margin-top:8px;font-weight:800;font-size:15px;page-break-inside:avoid;break-inside:avoid;page-break-before:avoid;break-before:avoid}
+  #print-area .p-total{text-align:center;margin-top:8px;font-weight:800;font-size:15px;page-break-inside:avoid;break-inside:avoid;page-break-before:avoid;break-before:avoid}
 
-  #print-area .id-camp-title{font-size:16px;font-weight:900;margin:8px 0 6px;color:#14532d}
+  #print-area .id-camp-title{text-align:center;font-size:16px;font-weight:900;margin:8px 0 6px;color:#14532d}
   #print-area .id-cards-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4mm}
   #print-area .id-card-block{border:1.5px solid #999;border-radius:6px;padding:3px 4px;box-sizing:border-box;page-break-inside:avoid;overflow:hidden}
   #print-area .id-card-info{font-size:11px;line-height:1.2;margin-bottom:2px;text-align:center}
@@ -553,7 +553,7 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 .login-tabs button.active{background:var(--card-bg);box-shadow:var(--shadow-sm);color:var(--green-dark)}
 .check-row{display:flex;align-items:center;gap:10px;background:var(--green-soft);border:1px solid var(--soft-border);border-radius:12px;padding:12px;font-weight:900;cursor:pointer;margin-bottom:12px}
 .check-row input{width:21px;height:21px;accent-color:var(--green-deep)}
-.companion-row{display:flex;gap:8px;margin-bottom:9px}.companion-row input{flex:1}
+.companion-row{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}.companion-main{display:flex;gap:8px}.companion-main input{flex:1}
 .gender-row{display:flex;gap:10px}
 .gender-box{flex:1;display:flex;align-items:center;justify-content:center;gap:9px;padding:13px 10px;border:1.5px solid var(--border);border-radius:14px;cursor:pointer;font-weight:800;font-size:16px;background:var(--surface,#fff)}
 .gender-box input{width:20px;height:20px;accent-color:#55702a;cursor:pointer}
@@ -567,7 +567,7 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 @media print{#print-area .ben-branch{page-break-before:always;break-before:page}#print-area .ben-branch:first-of-type{page-break-before:auto;break-before:auto}
  #print-area .ben-branch-flow{page-break-before:auto;break-before:auto;margin-top:14px}
  #print-area .ben-branch-flow:first-of-type{margin-top:0}
- #print-area .ben-branch-title{font-size:16px;font-weight:900;margin:2px 0 6px;color:#14532d;page-break-after:avoid;break-after:avoid}
+ #print-area .ben-branch-title{text-align:center;font-size:16px;font-weight:900;margin:2px 0 6px;color:#14532d;page-break-after:avoid;break-after:avoid}
  #print-area tr.ben-subtotal td{background:#e8f3e8;font-weight:900}}
 /* ---------- زر تثبيت التطبيق (PWA) ---------- */
 .install-btn{
@@ -895,7 +895,10 @@ function normAllowanceRules(rows){
 function normBeneficiary(b){b=b||{};const campRaw=b.camp!=null?b.camp:(b.campNo!=null?b.campNo:(b.campNumber!=null?b.campNumber:b.number));
  return{row:b.row,camp:String(campRaw==null?'':campRaw).trim().replace(/\.0+$/,''),idNumber:String(b.idNumber!=null?b.idNumber:(b.id!=null?b.id:(b.benId!=null?b.benId:''))).trim(),name:String(b.name||'').trim(),
  phone:normPhone(b.phone),branch:b.branch||'',allowances:Number(b.allowances||0),notes:b.notes||'',
- companions:Array.isArray(b.companions)?b.companions:(b.companions?String(b.companions).split(/[\n،,]/).map(x=>x.trim()).filter(Boolean):[]),at:b.at||'',gender:normGender(b.gender)};}
+ companions:Array.isArray(b.companions)?b.companions.map(x=>String(x).trim()).filter(Boolean):(b.companions?String(b.companions).split(/[\n،,]/).map(x=>x.trim()).filter(Boolean):[]),
+ companionGenders:(()=>{const names=Array.isArray(b.companions)?b.companions:(b.companions?String(b.companions).split(/[\n،,]/).filter(x=>x.trim()):[]);
+  const gs=Array.isArray(b.companionGenders)?b.companionGenders:(b.companionGenders?String(b.companionGenders).split(/[\n،,]/):[]);
+  return names.map((_,i)=>normGender(gs[i]));})(),at:b.at||'',gender:normGender(b.gender)};}
 /* أعداد لجنة المطعم: action counts بترجع كامب واحد
    {ok,camp,beneficiaries,companions,organizers,total}، أرقام مجمعة بس */
 function normRestaurantCounts(j,requestedCamp){
@@ -1079,7 +1082,8 @@ async function callApi(action,payload){
    idNumber:String(payload.idNumber||'').trim(),name:String(payload.name||'').trim(),
    phone:normPhone(payload.phone),branch:String(payload.branch||'').trim(),
    allowances:Number(payload.allowances),notes:String(payload.notes||'').trim(),gender:normGender(payload.gender),
-   companions:(payload.companions||[]).map(x=>String(x).trim()).filter(Boolean)});
+   companions:(payload.companions||[]).map(x=>String(x).trim()).filter(Boolean),
+   companionGenders:(payload.companionGenders||[]).map(normGender)});
    return Object.assign({},j,{beneficiary:j.beneficiary?normBeneficiary(j.beneficiary):null,
     beneficiaries:Array.isArray(j.beneficiaries)?j.beneficiaries.map(normBeneficiary):undefined});}
   case 'aBeneficiaryDel':{const b=(S.beneficiaries||[]).find(x=>String(x.row)===String(payload.row));
@@ -1908,9 +1912,9 @@ function mockSeed(){
   camps:[{id:2,number:'48',label:'طريق جديد',day:'2026-12-20',active:1,beneficiariesEnabled:true,beneficiariesPassword:'benef2026'},
    {id:3,number:'49',label:'',day:'2027-01-15',active:1,beneficiariesEnabled:false,beneficiariesPassword:''}],
   beneficiaries:[
-   {row:2,camp:'48',idNumber:'B1001',name:'منى أحمد محمود حسن',gender:'أنثى',phone:'01011112222',branch:'أسوان',allowances:700,notes:'تحتاج غرفة أرضي',companions:['طفل: يوسف منى'],at:'2026-12-12 10:00'},
+   {row:2,camp:'48',idNumber:'B1001',name:'منى أحمد محمود حسن',gender:'أنثى',phone:'01011112222',branch:'أسوان',allowances:700,notes:'تحتاج غرفة أرضي',companions:['طفل: يوسف منى'],companionGenders:['ذكر'],at:'2026-12-12 10:00'},
    {row:3,camp:'48',idNumber:'B1002',name:'حسن علي إبراهيم محمد',gender:'ذكر',phone:'01122223333',branch:'القاهرة',allowances:500,notes:'',companions:[],at:'2026-12-12 10:05'},
-   {row:4,camp:'48',idNumber:'B1003',name:'فاطمة خالد سعيد عمر',gender:'أنثى',phone:'01233334444',branch:'أسوان',allowances:650,notes:'مرافقين كبار سن',companions:['زوجها','ابنتها'],at:'2026-12-12 10:10'},
+   {row:4,camp:'48',idNumber:'B1003',name:'فاطمة خالد سعيد عمر',gender:'أنثى',phone:'01233334444',branch:'أسوان',allowances:650,notes:'مرافقين كبار سن',companions:['زوجها','ابنتها'],companionGenders:['ذكر','أنثى'],at:'2026-12-12 10:10'},
    {row:5,camp:'49',idNumber:'B2001',name:'سامح وليد حسن علي',gender:'ذكر',phone:'01044445555',branch:'سوهاج',allowances:800,notes:'',companions:[],at:'2027-01-10 10:00'}],
   moves:[
    {at:'2026-12-12 21:05',code:'ORG006',name:'محمود سامح إبراهيم علي',action:'اعتماد بطاقة',details:'اعتمد بطاقة ORG003'},
@@ -2052,10 +2056,11 @@ async function mockApi(action,p){
   if(!gender)fail('اختار النوع: ذكر ولا أنثى.');
   const allowances=Number(p.allowances);
   if(p.allowances===''||p.allowances==null||isNaN(allowances)||allowances<0)fail('اكتب مبلغ البدلات صح.');
-  if(!Array.isArray(p.companions||[]))fail('أسماء المرافقين مش مظبوطة.');
+  const comp=mockCompanions(p);
+  if(!comp)fail('اختار نوع كل مرافق: ذكر ولا أنثى.');
   const fields={camp:camp.number,idNumber:String(p.idNumber).trim(),name,gender,
    phone:normPhone(p.phone),branch:String(p.branch).trim(),allowances,
-   notes:String(p.notes||'').trim(),companions:(p.companions||[]).map(x=>String(x).trim()).filter(Boolean),
+   notes:String(p.notes||'').trim(),companions:comp.companions,companionGenders:comp.companionGenders,
    at:new Date().toISOString().slice(0,16).replace('T',' ')};
   const ex=db.beneficiaries.find(b=>String(b.camp)===String(camp.number)&&String(b.idNumber).trim()===fields.idNumber);
   if(ex)fail('الرقم ده مسجّل قبل كده، لو عاوز تعدّل بياناتك ارجع للجنة المعلومات');
@@ -2315,12 +2320,13 @@ async function mockApi(action,p){
    const gender=normGender(p.gender);
    if(!gender)fail('اختار النوع: ذكر ولا أنثى.');
    if(p.allowances===''||p.allowances==null||isNaN(allowances)||allowances<0)fail('اكتب مبلغ البدلات صح.');
-   if(!Array.isArray(p.companions||[]))fail('أسماء المرافقين مش مظبوطة.');
+   const comp=mockCompanions(p);
+   if(!comp)fail('اختار نوع كل مرافق: ذكر ولا أنثى.');
    const ex=(db.beneficiaries||[]).find(x=>String(x.camp)===String(p.camp)&&String(x.idNumber).trim()===idNumber);
    if(ex)fail('المستفيد ده مسجّل قبل كده في الكامب ده بنفس رقم ID، ومش هيتسجل تاني.');
    const rec={row:db.nextId++,camp:String(p.camp),idNumber,name,gender,
     phone,branch,allowances,notes:String(p.notes||'').trim(),
-    companions:(p.companions||[]).map(x=>String(x).trim()).filter(Boolean),at:'دلوقتي'};
+    companions:comp.companions,companionGenders:comp.companionGenders,at:'دلوقتي'};
    db.beneficiaries.push(rec);
    mockSave(db);return{ok:true};
   }
@@ -2361,9 +2367,15 @@ async function mockApi(action,p){
    const campNo=String(campObj.number);
    const bens=(db.beneficiaries||[]).filter(b=>String(b.camp)===campNo);
    const beneficiaries=bens.length;
-   const males=bens.filter(b=>normGender(b.gender)==='ذكر').length;
-   const females=bens.filter(b=>normGender(b.gender)==='أنثى').length;
-   const genderUnknown=beneficiaries-males-females;
+   let males=0,females=0,genderUnknown=0;
+   bens.forEach(b=>{
+    const g=normGender(b.gender);
+    if(g==='ذكر')males++;else if(g==='أنثى')females++;else genderUnknown++;
+    (Array.isArray(b.companions)?b.companions:[]).forEach((c,i)=>{
+     const cg=normGender((b.companionGenders||[])[i]);
+     if(cg==='ذكر')males++;else if(cg==='أنثى')females++;else genderUnknown++;
+    });
+   });
    const companions=bens.reduce((sum,b)=>sum+(Array.isArray(b.companions)?b.companions.length:0),0);
    const organizers=new Set((db.entries||[])
     .filter(e=>String(e.camp_no!=null?e.camp_no:e.camp_id)===campNo)
@@ -2457,14 +2469,15 @@ async function mockApi(action,p){
    const gender=normGender(p.gender);
    if(!gender)fail('اختار النوع: ذكر ولا أنثى.');
    if(p.allowances===''||p.allowances==null||isNaN(allowances)||allowances<0)fail('اكتب مبلغ البدلات صح.');
-   if(!Array.isArray(p.companions||[]))fail('أسماء المرافقين مش مظبوطة.');
+   const comp=mockCompanions(p);
+   if(!comp)fail('اختار نوع كل مرافق: ذكر ولا أنثى.');
    const duplicate=(db.beneficiaries||[]).some(b=>String(b.row)!==String(rec.row)&&
     String(b.camp)===String(rec.camp)&&String(b.idNumber).trim()===idNumber);
    if(duplicate)fail('رقم ID ده مسجل لمستفيد تاني في نفس الكامب، التعديل مش هيتم عشان ما يحصلش تكرار.');
    const oldIdNumber=String(rec.idNumber);
    Object.assign(rec,{idNumber,name,gender,phone,branch,allowances,
     notes:String(p.notes||'').trim(),
-    companions:(p.companions||[]).map(x=>String(x).trim()).filter(Boolean)});
+    companions:comp.companions,companionGenders:comp.companionGenders});
    (db.benEvals||[]).forEach(e=>{
     if(String(e.camp)===String(rec.camp)&&String(e.idNumber)===oldIdNumber){
      e.idNumber=idNumber;e.name=name;
@@ -4688,8 +4701,39 @@ async function doBeneficiaryLogin(e){e.preventDefault();
  return false;
 }
 function beneficiaryLogout(){clearBeneficiarySession();S.loginMode='beneficiary';renderLogin();}
-function companionRow(v){return '<div class="companion-row"><input class="ben-companion" placeholder="اسم المرافق" value="'+esc(v||'')+'">'
- +'<button type="button" class="btn btn-danger btn-sm" style="width:auto" onclick="this.parentNode.remove()">حذف</button></div>';}
+let companionSeq=0;
+function companionRow(v,g){
+ const name='companion-gender-'+(++companionSeq);
+ const opt=x=>'<label class="gender-box"><input type="radio" class="ben-companion-gender" name="'+name+'" value="'+x+'"'+(normGender(g)===x?' checked':'')+'>'+x+'</label>';
+ return '<div class="companion-row"><div class="companion-main"><input class="ben-companion" placeholder="اسم المرافق" value="'+esc(v||'')+'">'
+ +'<button type="button" class="btn btn-danger btn-sm" style="width:auto" onclick="this.closest(\'.companion-row\').remove()">حذف</button></div>'
+ +'<div class="gender-row">'+opt('ذكر')+opt('أنثى')+'</div></div>';}
+function readCompanions(scope){
+ const rows=[...document.querySelectorAll((scope?scope+' ':'')+'.companion-row')];
+ const companions=[],companionGenders=[];
+ for(const row of rows){
+  const name=(row.querySelector('.ben-companion')||{}).value||'';
+  if(!name.trim())continue;
+  const picked=row.querySelector('.ben-companion-gender:checked');
+  const g=picked?normGender(picked.value):'';
+  if(!g)return{error:'اختار نوع كل مرافق: ذكر ولا أنثى.'};
+  companions.push(name.trim());companionGenders.push(g);
+ }
+ return{companions,companionGenders};
+}
+function mockCompanions(p){
+ if(!Array.isArray(p.companions||[]))return null;
+ const companions=[],companionGenders=[];
+ const raw=Array.isArray(p.companionGenders)?p.companionGenders:[];
+ (p.companions||[]).forEach((c,i)=>{
+  const name=String((c&&typeof c==='object')?(c.name||''):c).trim();
+  if(!name)return;
+  const g=normGender((c&&typeof c==='object')?c.gender:raw[i]);
+  companions.push(name);companionGenders.push(g);
+ });
+ if(companionGenders.some(g=>!g))return null;
+ return{companions,companionGenders};
+}
 function addCompanion(){const box=document.getElementById('ben-companions');
  const d=document.createElement('div');d.innerHTML=companionRow('');box.appendChild(d.firstChild);
  const inputs=box.querySelectorAll('.ben-companion');inputs[inputs.length-1].focus();}
@@ -4732,10 +4776,12 @@ async function submitBeneficiary(e){e.preventDefault();
  if(!/^01\d{9}$/.test(phone))return fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
  if(!branch)return fail('اكتب الفرع.');
  if(!allowRaw||isNaN(allowances)||allowances<0||allowances>100000)return fail('اكتب مبلغ البدلات صح (من صفر لـ 100000).');
- const companions=[...document.querySelectorAll('.ben-companion')].map(i=>i.value.trim()).filter(Boolean);
+ const comp=readCompanions('#ben-companions');
+ if(comp.error)return fail(comp.error);
+ const companions=comp.companions,companionGenders=comp.companionGenders;
  const btn=document.getElementById('ben-submit-btn');setBusy(btn,'جاري التسجيل...');toastLoading('جاري التسجيل...');
  try{await callApi('beneficiaryRegister',{token:BEN.token,idNumber:val('ben-id').trim(),name,gender,phone,branch,allowances,
-   notes:val('ben-notes').trim(),companions});
+   notes:val('ben-notes').trim(),companions,companionGenders});
   S.beneficiaries=null;
   app.innerHTML=topbar('🏕️ تسجيل مستفيد').replace('onclick="logout()"','onclick="beneficiaryLogout()"')
    +'<div class="card ben-success"><div class="big">✅</div><h3>تم تسجيل المستفيد بنجاح</h3>'
@@ -4820,7 +4866,9 @@ function captureProxyBenDraft(){
  S.proxyBenDraft={camp:val('pben-camp'),id:id.value,name:val('pben-name'),gender:pickedGender('pben'),
   phone:val('pben-phone'),branch:val('pben-branch'),allow:val('pben-allow'),
   notes:val('pben-notes'),
-  companions:[...document.querySelectorAll('#pben-companions .ben-companion')].map(i=>i.value)};
+  companions:[...document.querySelectorAll('#pben-companions .companion-row')].map(row=>({
+   name:(row.querySelector('.ben-companion')||{}).value||'',
+   gender:(()=>{const el=row.querySelector('.ben-companion-gender:checked');return el?normGender(el.value):'';})()}))};
 }
 function proxyBenSection(){
  if(!canEditBeneficiaries())return '';
@@ -4841,7 +4889,7 @@ function proxyBenSection(){
  +'<datalist id="pben-branch-list">'+branchSuggestions().map(b=>'<option value="'+esc(b)+'"></option>').join('')+'</datalist></div>'
  +'<div class="field"><label>البدلات (جنيه)</label><input id="pben-allow" required inputmode="decimal" placeholder="مثال: 500" value="'+esc(d.allow||'')+'"></div>'
  +'<div class="field"><label>ملاحظات</label><textarea id="pben-notes" rows="2" placeholder="أي ملاحظات للتسكين أو غيره">'+esc(d.notes||'')+'</textarea></div>'
- +'<div class="field"><label>أسماء المرافقين</label><div id="pben-companions">'+((d.companions&&d.companions.length)?d.companions.map(companionRow).join(''):companionRow(''))+'</div>'
+ +'<div class="field"><label>أسماء المرافقين</label><div id="pben-companions">'+((d.companions&&d.companions.length)?d.companions.map(c=>companionRow(typeof c==='object'?c.name:c,typeof c==='object'?c.gender:'')).join(''):companionRow(''))+'</div>'
  +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="addProxyCompanion()">➕ إضافة مرافق</button></div>'
  +'<button class="btn" id="pben-btn">تسجيل المستفيد</button></form></div>';
 }
@@ -4864,10 +4912,12 @@ async function submitProxyBen(e){e.preventDefault();
  if(!/^01\d{9}$/.test(phone))return fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
  if(!branch)return fail('اكتب الفرع.');
  if(!allowRaw||isNaN(allowances)||allowances<0||allowances>100000)return fail('اكتب مبلغ البدلات صح (من صفر لـ 100000).');
- const companions=[...document.querySelectorAll('#pben-companions .ben-companion')].map(i=>i.value.trim()).filter(Boolean);
+ const comp=readCompanions('#pben-companions');
+ if(comp.error)return fail(comp.error);
+ const companions=comp.companions,companionGenders=comp.companionGenders;
  const btn=document.getElementById('pben-btn');setBusy(btn,'جاري التسجيل...');toastLoading('جاري تسجيل المستفيد...');
  try{const j=await callApi('beneficiaryRegisterOrg',{camp,idNumber,name,gender,phone,branch,allowances,
-   notes:val('pben-notes').trim(),companions});
+   notes:val('pben-notes').trim(),companions,companionGenders});
   S.proxyBenDraft=null;
   S.benCamp=String(camp);S.beneficiaries=null;S.benLoadedCamps={};
   await loadBeneficiaries();
@@ -4980,7 +5030,7 @@ function beneficiariesSection(){
  else html+=list.map(b=>'<div class="list-item"><b>'+esc(b.name)+'</b>'
   +'<div class="muted">كامب '+esc(b.camp)+' · ID: '+esc(b.idNumber)+' · النوع: '+esc(normGender(b.gender)||'غير مسجل')+' · الفرع: '+esc(b.branch)
   +(noPhone?'':'<br>التليفون: <span class="phone-num">'+esc(b.phone)+'</span>')+(housingOnly?'':' · البدلات: '+money(b.allowances))
-  +(b.companions&&b.companions.length?'<br>المرافقين: '+esc(b.companions.join('، ')):'')
+  +(b.companions&&b.companions.length?'<br>المرافقين: '+esc(b.companions.map((c,i)=>c+((b.companionGenders||[])[i]?' ('+(b.companionGenders||[])[i]+')':'')).join('، ')):'')
   +(b.notes?'<br>ملاحظات: '+esc(b.notes):'')+'</div>'
    +((canEditBeneficiaries()||canDeleteBeneficiaries())?'<div class="actions">'
     +(canEditBeneficiaries()?'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="editBeneficiary('+jsArg(b.row)+')">✏️ تعديل</button>':'')
@@ -5005,6 +5055,7 @@ function editBeneficiary(row){
  S.benEditingOldIdNumber=String(b.idNumber||'');
  const camp=beneficiaryCampOptions().find(c=>String(c.number)===String(b.camp))||{number:b.camp,label:''};
  const companions=(b.companions&&b.companions.length?b.companions:['']);
+ const companionGenders=b.companionGenders||[];
  document.getElementById('beneficiary-edit-modal').innerHTML=
   '<div class="col-picker-overlay" onclick="if(event.target===this)closeEditBeneficiary()">'
   +'<div class="col-picker-card" role="dialog" aria-modal="true" aria-label="تعديل مستفيد">'
@@ -5020,7 +5071,7 @@ function editBeneficiary(row){
   +'<datalist id="eben-branch-list">'+branchSuggestions().map(x=>'<option value="'+esc(x)+'"></option>').join('')+'</datalist></div>'
   +'<div class="field"><label>البدلات (جنيه)</label><input id="eben-allow" required inputmode="decimal" placeholder="مثال: 500" value="'+esc(b.allowances)+'"></div>'
   +'<div class="field"><label>ملاحظات</label><textarea id="eben-notes" rows="2" placeholder="أي ملاحظات للتسكين أو غيره">'+esc(b.notes||'')+'</textarea></div>'
-  +'<div class="field"><label>أسماء المرافقين</label><div id="eben-companions">'+companions.map(companionRow).join('')+'</div>'
+  +'<div class="field"><label>أسماء المرافقين</label><div id="eben-companions">'+companions.map((c,i)=>companionRow(c,companionGenders[i])).join('')+'</div>'
   +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="addEditBenCompanion()">➕ إضافة مرافق</button></div>'
   +'<div class="btn-row" style="margin-top:12px"><button type="button" class="btn btn-ghost" style="flex:1" onclick="closeEditBeneficiary()">إلغاء</button>'
   +'<button class="btn" style="flex:2" id="eben-btn">حفظ التعديل</button></div>'
@@ -5044,12 +5095,13 @@ async function submitEditBeneficiary(e){e.preventDefault();
  if(!/^01\d{9}$/.test(phone))return fail('رقم التليفون مش مظبوط، اكتبه 11 رقم بيبدأ بـ 01.');
  if(!branch)return fail('اكتب الفرع.');
  if(!allowRaw||isNaN(allowances)||allowances<0||allowances>100000)return fail('اكتب مبلغ البدلات صح (من صفر لـ 100000).');
- const companions=[...document.querySelectorAll('#eben-companions .ben-companion')]
-  .map(i=>i.value.trim()).filter(Boolean);
+ const comp=readCompanions('#eben-companions');
+ if(comp.error)return fail(comp.error);
+ const companions=comp.companions,companionGenders=comp.companionGenders;
  const payload={row:old.row,
   expectedOldIdNumber:String(S.benEditingOldIdNumber!=null?S.benEditingOldIdNumber:(old.idNumber||'')),
   idNumber,name,gender,phone,branch,allowances,
-  notes:val('eben-notes').trim(),companions};
+  notes:val('eben-notes').trim(),companions,companionGenders};
  const btn=document.getElementById('eben-btn');setBusy(btn,'جاري الحفظ...');toastLoading('جاري حفظ تعديل المستفيد...');
  try{
   const j=await callApi('beneficiaryUpdate',payload);
@@ -5136,7 +5188,7 @@ function benExpandedRows(g){
  const out=[];
  (g.rows||[]).forEach(b=>{
   out.push({b,companion:null});
-  benCompanionNames(b).forEach(name=>out.push({b,companion:name}));
+  benCompanionNames(b).forEach((name,i)=>out.push({b,companion:name,companionGender:normGender((b.companionGenders||[])[i])}));
  });
  return out;
 }
@@ -5169,7 +5221,7 @@ function benHousingRowsHtml(g,escFn){
  return benExpandedRows(g).map((r,i)=>{const b=r.b;
    const campCell=benHousingShowCamp()?txtCell(b.camp):'';
    if(r.companion)return '<tr><td class="num">'+(i+1)+'</td>'+campCell+txtCell('—')
-    +'<td><b>'+escFn(r.companion+' (مرافق)')+'</b></td>'+txtCell('—')
+    +'<td><b>'+escFn(r.companion+' (مرافق)')+'</b></td>'+txtCell(r.companionGender||'غير مسجل')
     +phoneCell(b.phone)+'<td>'+escFn(b.branch)+'</td>'
     +'<td>'+escFn('مرافق لـ: '+b.name)+'</td></tr>';
    return '<tr><td class="num">'+(i+1)+'</td>'+campCell+txtCell(b.idNumber)+'<td><b>'+escFn(b.name)+'</b></td>'
@@ -5253,7 +5305,7 @@ function buildBeneficiariesExcelSheets(kind){
    const phoneCells=noPhone?[]:[xCell(normPhone(b.phone),'textCenter')];
    const campCells=showCamp?[xCell(b.camp,'textCenter')]:[];
    if(r.companion)rows.push({h:22,cells:[xNum(i+1,'center')].concat(campCells,
-    [xCell('—','textCenter'),xCell(r.companion+' (مرافق)','bold'),xCell('—','textCenter')],phoneCells,
+    [xCell('—','textCenter'),xCell(r.companion+' (مرافق)','bold'),xCell(r.companionGender||'غير مسجل','textCenter')],phoneCells,
     [xCell(b.branch),xCell('مرافق لـ: '+b.name)])});
    else rows.push({h:22,cells:[xNum(i+1,'center')].concat(campCells,
     [xCell(b.idNumber,'textCenter'),xCell(b.name,'bold'),xCell(normGender(b.gender)||'غير مسجل','textCenter')],phoneCells,
