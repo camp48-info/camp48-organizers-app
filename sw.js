@@ -1,7 +1,7 @@
 /* كامب 48 — Service Worker
    Network-first: الصفحة دايماً تجيب أحدث نسخة من الشبكة،
    والكاش بس احتياطي لو مافيش نت (قشرة التطبيق). */
-const CACHE = 'camp48-shell-v7';
+const CACHE = 'camp48-shell-v8';
 const SHELL = [
   './',
   './index.html',

@@ -1110,6 +1110,10 @@ async function callApi(action,payload){
    return normMe(j);
   }
   case 'photo':return normMe(await rawLive('photo',{side:payload.side,dataUrl:payload.data,idExpiry:normIdExpiry(payload.idExpiry)}));
+  case 'aReplaceIdCard':{const j=await rawLive('aReplaceIdCard',{code:payload.code,
+   frontDataUrl:payload.frontDataUrl,backDataUrl:payload.backDataUrl,idExpiry:normIdExpiry(payload.idExpiry)});
+   return{ok:true,code:j.code||payload.code,statusBefore:j.statusBefore||'',statusAfter:j.statusAfter||'',
+    idExpiry:normIdExpiry(j.idExpiry||payload.idExpiry),hasFront:!!j.hasFront,hasBack:!!j.hasBack};}
   case 'idExpirySave':{const j=await rawLive('idExpirySave',{idExpiry:normIdExpiry(payload.idExpiry)});
    return j.me?normMe(j):Object.assign({},j,{idExpiry:normIdExpiry(j.idExpiry||payload.idExpiry)});}
   case 'idExpiryReport':{const j=await rawLive('idExpiryReport');
@@ -2258,6 +2262,18 @@ async function mockApi(action,p){
    (p.items||[]).forEach(it=>{const e=db.evals.find(x=>String(x.camp)===String(it.camp)&&x.code===it.code&&x.leaderCode===it.leaderCode);if(e)e.sentTechnical=true;});
    mockSave(db);return{ok:true,evals:db.evals};
   }
+  case 'aReplaceIdCard':{
+   if(!sess.admin)fail('استبدال بطاقة منظّم للأدمن بس.');
+   const target=db.orgs.find(o=>String(o.code).toUpperCase()===String(p.code||'').trim().toUpperCase());
+   if(!target)fail('المنظّم ده مش موجود.');
+   const expCheck=validateIdExpiry(p.idExpiry);if(!expCheck.ok)fail(expCheck.error);
+   if(!p.frontDataUrl||!p.backDataUrl)fail('لازم صورة الوش وصورة الضهر مع بعض.');
+   const statusBefore=target.idStatus||'none';
+   target.front_file=p.frontDataUrl;target.back_file=p.backDataUrl;target.idExpiry=expCheck.iso;
+   mockSave(db);
+   return{ok:true,code:target.code,statusBefore,statusAfter:target.idStatus||'none',
+    idExpiry:expCheck.iso,hasFront:!!target.front_file,hasBack:!!target.back_file};
+  }
   case 'idReviewList':case 'idReview':{
    const viewer=myOrg();
    const canReview=sess.admin||(viewer&&viewer.committee==='لجنة المعلومات'&&/ليدر/.test(viewer.committee_role||''));
@@ -3189,7 +3205,37 @@ function idReviewCard(o,actions){
   +(o.back_file?'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="viewPhoto('+jsArg(o.code)+',\'back\',this)">ضهر البطاقة</button>':'')
   +(actions?'<button class="btn btn-sm" style="width:auto" onclick="doIdReview('+jsArg(o.code)+',true,this)">✅ اعتماد</button>'
    +'<button class="btn btn-danger btn-sm" style="width:auto" onclick="doIdReview('+jsArg(o.code)+',false,this)">❌ رفض</button>':'')
-  +'</div></div>';
+  +'</div>'
+  +(S.admin?'<div class="admin-id-replace" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px">'
+   +'<b>استبدال البطاقة (أدمن بس)</b>'
+   +'<div class="muted" style="margin:6px 0 10px">حالة الاعتماد الحالية هتفضل زي ما هي، والصور القديمة هتروح سلة المهملات بعد نجاح الاستبدال.</div>'
+   +'<div class="field"><label>صورة الوش الجديدة</label><input type="file" accept="image/*" class="admin-id-front"></div>'
+   +'<div class="field"><label>صورة الضهر الجديدة</label><input type="file" accept="image/*" class="admin-id-back"></div>'
+   +'<div class="field"><label>البطاقة سارية حتى</label><input type="date" class="admin-id-expiry" value="'+esc(normIdExpiry(o.idExpiry))+'"></div>'
+   +'<button type="button" class="btn btn-ghost btn-sm" style="width:auto" onclick="adminReplaceIdCard('+jsArg(o.code)+',this)">استبدال الوش والضهر</button></div>':'')
+  +'</div>';
+}
+async function adminReplaceIdCard(code,btn){
+ if(!S.admin){toastError('استبدال بطاقة منظّم للأدمن بس.');return;}
+ const box=btn.closest('.list-item');
+ const frontInput=box?box.querySelector('.admin-id-front'):null;
+ const backInput=box?box.querySelector('.admin-id-back'):null;
+ const expiryInput=box?box.querySelector('.admin-id-expiry'):null;
+ const frontFile=frontInput&&frontInput.files[0],backFile=backInput&&backInput.files[0];
+ if(!frontFile||!backFile){toastError('اختار صورة الوش وصورة الضهر مع بعض.');return;}
+ if(!/^image\//.test(frontFile.type||'')||!/^image\//.test(backFile.type||'')){toastError('ارفع صور البطاقة بصيغة صورة.');return;}
+ if(frontFile.size>15*1024*1024||backFile.size>15*1024*1024){toastError('الصورة كبيرة أوي، ارفع صورة أصغر.');return;}
+ const expCheck=validateIdExpiry(expiryInput?expiryInput.value:'');
+ if(!expCheck.ok){toastError(expCheck.error);if(expiryInput)expiryInput.focus();return;}
+ if(!confirm('تستبدل وش وضهر بطاقة المنظّم '+code+'؟ حالة الاعتماد الحالية هتفضل زي ما هي، والصور القديمة هتروح سلة المهملات.'))return;
+ setBusy(btn,'جاري الاستبدال...');toastLoading('جاري استبدال البطاقة...');
+ try{
+  const frontDataUrl=await compress(frontFile),backDataUrl=await compress(backFile);
+  await callApi('aReplaceIdCard',{code,frontDataUrl,backDataUrl,idExpiry:expCheck.iso});
+  S.idReviewData=null;S.idExpiryData=null;saveCache();
+  if(S.admin)renderAdmin();else renderOrg();
+  toastOk('تم استبدال البطاقة ✓ وحالة الاعتماد فضلت زي ما هي');
+ }catch(e){clearBusy(btn);showMsg('idreview-msg',e.message);toastError(e.message);}
 }
 function idReviewSection(){
  if(!S.admin&&!isInfoLeader())
