@@ -5765,7 +5765,7 @@ function allowanceRulesAdminSection(){
  if(!S.admin)return '';
  const rules=Array.isArray(S.allowanceRules)?S.allowanceRules:null;
  let html='<div class="card"><h3 style="margin-bottom:6px">📋 بدلات اللائحة</h3>'
-  +'<p class="muted" style="margin-bottom:12px">اكتب بدل كل فرع، وهيظهر الجدول فوق كشف بدلات المنظّمين في الطباعة والإكسيل عشان تقارن بنفسك. كل واحد بيكتب بدله زي ما هو، مافيش ليمت مفروض من البرنامج.</p>'
+  +'<p class="muted" style="margin-bottom:12px">اكتب بدل كل فرع، وهيظهر بدل اللائحة في عمود جنب بدل كل واحد في طباعة وإكسيل بدلات المنظّمين والمستفيدين عشان تقارن بنفسك. كل واحد بيكتب بدله زي ما هو، مافيش ليمت مفروض من البرنامج.</p>'
   +'<div class="msg" id="allowance-rules-msg"></div>';
  if(S.allowanceRulesError)html+='<div class="msg show msg-error">'+esc(S.allowanceRulesError)+'</div>';
  if(!rules){
@@ -5859,7 +5859,6 @@ async function printAtt(cols){
  +'<div class="p-title"><h2>كامب 48 محافظات — بدلات المنظمين'+(camp?' · كامب '+esc(camp.number):'')+'</h2>'
  +'<div class="p-sub">إدارة أعمدة رسالة · طريق جديد ... لتقوية العواميد</div></div>'
  +'<div class="p-meta">'+new Date().toLocaleDateString('ar-EG')+'</div></div>'
- +allowanceRulesPrintHtml()
  +'<table class="sig-table"><colgroup>'+cols.map(c=>'<col style="width:'
    +({num:5,name:22,committee:13,role:10,branch:11,phone:13,allowances:10,rule:10,signature:20,camp:8,code:11}[c.key]||14)+'%">').join('')+'</colgroup>'
  +'<thead><tr>'+cols.map(c=>'<th>'+esc(c.label)+'</th>').join('')+'</tr></thead><tbody>'
