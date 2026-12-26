@@ -628,6 +628,7 @@ html[data-theme="dark"] .toast-error{background:#a52a22}
 <div id="install-modal"></div>
 <div id="photo-modal"></div>
 <div id="beneficiary-edit-modal"></div>
+<div id="bulk-delete-modal"></div>
 <div id="toast" aria-live="polite"></div>
 <button type="button" id="install-btn" class="install-btn" onclick="installApp()" hidden>📱 ثبّت التطبيق</button>
 <button type="button" id="theme-toggle" class="theme-toggle" onclick="toggleTheme()" aria-pressed="false" aria-label="تفعيل الوضع الداكن"><span class="theme-icon" aria-hidden="true">🌙</span><span class="theme-label">الوضع الداكن</span></button>
@@ -5202,6 +5203,26 @@ async function submitEditBeneficiary(e){e.preventDefault();
  }catch(err){clearBusy(btn);showMsg('eben-msg',err.message);toastError(err.message);}
  return false;
 }
+let bulkDeleteResolve=null;
+function closeBulkDeleteConfirm(result){const m=document.getElementById('bulk-delete-modal');if(m)m.innerHTML='';document.removeEventListener('keydown',bulkDeleteEsc);const r=bulkDeleteResolve;bulkDeleteResolve=null;if(r)r(!!result);}
+function bulkDeleteEsc(e){if(e.key==='Escape')closeBulkDeleteConfirm(false);}
+function showBulkDeleteConfirm(title,lines,note){
+ return new Promise(resolve=>{
+  bulkDeleteResolve=resolve;
+  document.addEventListener('keydown',bulkDeleteEsc);
+  document.getElementById('bulk-delete-modal').innerHTML=
+   '<div class="col-picker-overlay" onclick="if(event.target===this)closeBulkDeleteConfirm(false)">'
+   +'<div class="col-picker-card" role="dialog" aria-modal="true" aria-label="تأكيد الحذف">'
+   +'<h3 style="margin:0 0 10px">'+esc(title)+'</h3>'
+   +'<div style="max-height:45vh;overflow:auto;border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:10px">'
+   +lines.map(l=>'<div style="padding:3px 0">• '+esc(l)+'</div>').join('')
+   +'</div>'
+   +(note?'<p class="muted" style="margin:0 0 14px">'+esc(note)+'</p>':'')
+   +'<div class="btn-row"><button type="button" class="btn btn-danger" style="flex:1" onclick="closeBulkDeleteConfirm(true)">حذف نهائي</button>'
+   +'<button type="button" class="btn btn-ghost" style="flex:1" onclick="closeBulkDeleteConfirm(false)">إلغاء</button></div>'
+   +'</div></div>';
+ });
+}
 async function askDeleteCode(kind,target,label){
  toastLoading('جاري إرسال كود التأكيد على الإيميل...');
  let j;
@@ -5222,7 +5243,7 @@ async function bulkDelBeneficiaries(){
  const rows=Object.keys(S.benBulkSel||{}).filter(r=>S.benBulkSel[r]);
  const targets=(S.beneficiaries||[]).filter(b=>rows.includes(String(b.row)));
  if(!targets.length){toastError('حدّد مستفيد واحد على الأقل.');return;}
- if(!confirm('تحذف '+targets.length+' مستفيد نهائياً؟\n\n'+targets.map(b=>'• '+b.name+' (كامب '+b.camp+' · ID '+b.idNumber+')').join('\n')+'\n\nالحذف ده مش هيترجع.'))return;
+ if(!await showBulkDeleteConfirm('تحذف '+targets.length+' مستفيد نهائياً؟',targets.map(b=>b.name+' (كامب '+b.camp+' · ID '+b.idNumber+')'),'الحذف ده مش هيترجع.'))return;
  toastLoading('جاري حذف '+targets.length+' مستفيد...');
  try{await callApi('aBeneficiariesBulkDel',{items:targets.map(b=>({row:b.row,camp:b.camp,idNumber:b.idNumber}))});
   S.beneficiaries=(S.beneficiaries||[]).filter(b=>!rows.includes(String(b.row)));
@@ -5236,7 +5257,7 @@ async function delBeneficiary(row,btn){
   return;
  }
  const b=(S.beneficiaries||[]).find(x=>String(x.row)===String(row));
- if(!confirm('تحذف المستفيد '+(b?b.name:'')+' نهائياً؟ الحذف ده مش هيترجع.'))return;
+ if(!await showBulkDeleteConfirm('تحذف المستفيد نهائياً؟',[b?b.name:''],'الحذف ده مش هيترجع.'))return;
  setBusy(btn,'جاري الحذف...');toastLoading('جاري الحذف...');try{await callApi('aBeneficiaryDel',{row,camp:b?b.camp:'',idNumber:b?b.idNumber:''});
   S.beneficiaries=(S.beneficiaries||[]).filter(x=>String(x.row)!==String(row));
   if(S.admin)renderAdmin();else renderOrg();
@@ -5717,14 +5738,14 @@ async function bulkDelOrgs(){if(!S.admin){toastError('الحذف الجماعي 
  const codes=Object.keys(S.orgBulkSel||{}).filter(c=>S.orgBulkSel[c]);
  const targets=S.orgs.filter(o=>codes.includes(o.code));
  if(!targets.length){toastError('حدّد منظّم واحد على الأقل.');return;}
- if(!confirm('تحذف '+targets.length+' منظّم نهائياً؟\n\n'+targets.map(o=>'• '+o.name+' ('+o.code+')').join('\n')+'\n\nمش هيقدروا يدخلوا تاني، وسجلات بدلاتهم وتقييماتهم القديمة هتفضل في الشيت.'))return;
+ if(!await showBulkDeleteConfirm('تحذف '+targets.length+' منظّم نهائياً؟',targets.map(o=>o.name+' ('+o.code+')'),'مش هيقدروا يدخلوا تاني، وسجلات بدلاتهم وتقييماتهم القديمة هتفضل في الشيت.'))return;
  toastLoading('جاري حذف '+targets.length+' منظّم...');
  try{const j=await post('/api/a/org/bulk-del',{codes:targets.map(o=>o.code)});
   if(Array.isArray(j.orgs))S.orgs=j.orgs;else S.orgs=S.orgs.filter(o=>!codes.includes(o.code));
   S.orgBulkSel={};saveCache();renderAdmin();
   showMsg('org-msg','تم حذف '+targets.length+' منظّم نهائياً ✓',true);toastOk('تم الحذف الجماعي ✓');}
  catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
-async function delOrg(id){if(!S.admin){toastError('حذف المنظّم للأدمن بس.');return;}const o=S.orgs.find(x=>x.id===id);if(!o)return;if(!confirm('تحذف '+o.name+' نهائياً؟\nهيتمسح المنظّم نهائياً ومش هيقدر يدخل تاني.\nسجلات بدلاته وتقييماته القديمة هتفضل موجودة في الشيت.'))return;try{const confirmCode=await askDeleteCode('organizer',o.code,o.name);if(!confirmCode)return;toastLoading('جاري الحذف...');const j=await post('/api/a/org/del',{id,code:o.code,confirmCode});if(Array.isArray(j.orgs)&&(j.orgs.length||S.orgs.length<=1))S.orgs=j.orgs;else S.orgs=S.orgs.filter(x=>x.id!==id);saveCache();renderAdmin();showMsg('org-msg','تم حذف '+o.name+' نهائياً ✓',true);toastOk('تم الحذف ✓');}catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
+async function delOrg(id){if(!S.admin){toastError('حذف المنظّم للأدمن بس.');return;}const o=S.orgs.find(x=>x.id===id);if(!o)return;if(!await showBulkDeleteConfirm('تحذف المنظّم نهائياً؟',[o.name+' ('+o.code+')'],'هيتمسح المنظّم نهائياً ومش هيقدر يدخل تاني. سجلات بدلاته وتقييماته القديمة هتفضل موجودة في الشيت.'))return;try{const confirmCode=await askDeleteCode('organizer',o.code,o.name);if(!confirmCode)return;toastLoading('جاري الحذف...');const j=await post('/api/a/org/del',{id,code:o.code,confirmCode});if(Array.isArray(j.orgs)&&(j.orgs.length||S.orgs.length<=1))S.orgs=j.orgs;else S.orgs=S.orgs.filter(x=>x.id!==id);saveCache();renderAdmin();showMsg('org-msg','تم حذف '+o.name+' نهائياً ✓',true);toastOk('تم الحذف ✓');}catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
 function renderCampsContext(){if(S.admin)renderAdmin();else renderOrg();}
 let infoCampsLoading=false,infoCampsError='',infoCampsLoaded=false;
 async function loadInfoCamps(){
