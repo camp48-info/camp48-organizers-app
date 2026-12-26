@@ -3057,7 +3057,7 @@ function benDeletePermSection(){
   +(S.admin?'renderAdmin()':'renderOrg()')+';const i=document.querySelector(\'#ben-perm-search input\');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}" id="ben-perm-search-input"></div>';
  html=html.replace('class="search-box field"','class="search-box field" id="ben-perm-search"');
  if(!list.length)html+='<div class="empty">مافيش منظّمين مطابقين.</div>';
- html+=list.map(o=>'<div class="list-item"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" class="org-bulk-check" '+(S.orgBulkSel&&S.orgBulkSel[o.code]?'checked ':'')+'onchange="toggleOrgSel('+jsArg(o.code)+',this.checked)" style="width:20px;height:20px"> <span><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)+' '+benDeleteBadge(o)
+ html+=list.map(o=>'<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)+' '+benDeleteBadge(o)
   +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')+'</div>'
   +'<div class="actions"><button class="btn '+(o.canDeleteBeneficiaries?'btn-danger':'btn-ghost')+' btn-sm" style="width:auto" onclick="toggleBenDeletePerm('+jsArg(o.code)+','+(o.canDeleteBeneficiaries?'false':'true')+',this)">'
   +(o.canDeleteBeneficiaries?'سحب صلاحية الحذف':'إعطاء صلاحية الحذف')+'</button></div></div>').join('');
@@ -5616,7 +5616,7 @@ function tabOrgs(){
  +'<button type="button" class="btn btn-danger btn-sm" style="width:auto" '+(selCount?'':'disabled ')+'onclick="bulkDelOrgs()">🗑️ حذف المحددين ('+selCount+')</button></div>'
  +'<div class="search-box field" id="org-search"><input id="org-search-input" placeholder="ابحث بالاسم أو الكود أو اللجنة أو التليفون أو الإيميل" value="'+esc(S.search)+'" oninput="S.search=this.value;renderAdmin();const i=document.getElementById(\'org-search-input\');if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}"></div>';
  if(!list.length)html+='<div class="empty">مافيش منظّمين مطابقين لبحثك.</div>';
- html+=list.map(o=>'<div class="list-item"><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)
+ html+=list.map(o=>'<div class="list-item"><label style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" class="org-bulk-check" '+(S.orgBulkSel&&S.orgBulkSel[o.code]?'checked ':'')+'onchange="toggleOrgSel('+jsArg(o.code)+',this.checked)" style="width:20px;height:20px"> <span><b>'+esc(o.name)+'</b> '+roleBadge(o.committee_role)+'</span></label>'
   +'<div class="muted">الكود: <b>'+esc(o.code)+'</b> · '+dot(o.committee)+' '+esc(o.committee||'—')
   +'<br>القومي: '+esc(o.nat_id||'—')+' · التليفون: '+esc(o.phone||'—')
   +'<br>الإيميل: '+(o.email?esc(o.email):'مش مسجل')
