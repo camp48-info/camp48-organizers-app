@@ -1188,6 +1188,7 @@ async function callApi(action,payload){
   }
   case 'aOrgDel':{const code=payload.code||codeForId(payload.id);if(!code)throw new Error('المنظّم ده مش ظاهر في القائمة دلوقتي، حدّث الصفحة وجرّب تاني.');const j=await rawLive('aOrgDel',{code,confirmCode:payload.confirmCode});return{ok:true,orgs:Array.isArray(j.orgs)?j.orgs.map(normOrg):undefined};}
   case 'aOrgsBulkDel':{const j=await rawLive('aOrgsBulkDel',{codes:payload.codes||[]});return{ok:true,deleted:j.deleted||[],orgs:Array.isArray(j.orgs)?j.orgs.map(normOrg):undefined};}
+  case 'aOrgChangeCode':{const j=await rawLive('aOrgChangeCode',{oldCode:payload.oldCode,newCode:payload.newCode});return{ok:true,oldCode:j.oldCode,newCode:j.newCode,orgs:Array.isArray(j.orgs)?j.orgs.map(normOrg):undefined};}
   case 'aOrgReset':{
    const code=payload.code||codeForId(payload.id);
    if(!code)throw new Error('المنظّم ده مش ظاهر في القائمة دلوقتي، حدّث الصفحة وجرّب تاني.');
@@ -1278,6 +1279,7 @@ async function post(path,body){
   case '/api/a/org/upd':return callApi('aOrgUpd',body);
   case '/api/a/org/del':return callApi('aOrgDel',body);
   case '/api/a/org/bulk-del':return callApi('aOrgsBulkDel',body);
+  case '/api/a/org/change-code':return callApi('aOrgChangeCode',body);
   case '/api/a/org/reset-password':return callApi('aOrgReset',body);
   case '/api/a/orgs':return callApi('aImport',body);
   case '/api/a/camp':return callApi('aCampAdd',body);
@@ -2687,6 +2689,18 @@ async function mockApi(action,p){
    db.orgs=db.orgs.filter(o=>!codes.includes(o.code));
    Object.keys(db.sessions).forEach(t=>{if(codes.includes(db.sessions[t].code))delete db.sessions[t];});
    mockSave(db);return{ok:true,deleted,orgs:db.orgs.map(mockOrgView)};
+  }
+  case 'aOrgChangeCode':{
+   needAdmin();
+   const oldCode=String(p.oldCode||'').trim(),newCode=String(p.newCode||'').trim();
+   if(!/^[A-Za-z0-9_-]+$/.test(newCode))fail('الكود لازم يكون حروف وأرقام وشرطة أو أندرسكور بس.');
+   if(newCode.toLowerCase()==='admin')fail('الكود ده محجوز.');
+   const o=db.orgs.find(x=>x.code===oldCode);if(!o)fail('المنظّم مش موجود.');
+   if(db.orgs.some(x=>x!==o&&String(x.code).toLowerCase()===newCode.toLowerCase()))fail('الكود ده مستخدم لمنظّم تاني.');
+   o.code=newCode;
+   (db.entries||[]).forEach(e=>{if(e.code===oldCode)e.code=newCode;});
+   Object.keys(db.sessions||{}).forEach(t=>{if(db.sessions[t].code===oldCode)delete db.sessions[t];});
+   mockSave(db);return{ok:true,oldCode,newCode,orgs:db.orgs.map(mockOrgView)};
   }
   case 'aOrgUpd':{
    needAdmin();
@@ -5628,6 +5642,7 @@ function tabOrgs(){
   +'<div class="actions"><button class="btn btn-ghost btn-sm" style="width:auto" onclick="editOrg('+numArg(o.id)+')">تعديل</button>'
   +'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="toggleOrg('+numArg(o.id)+','+(o.active?0:1)+',this)">'+(o.active?'إيقاف':'تشغيل')+'</button>'
   +'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="resetOrgPw('+numArg(o.id)+')">ريست باسورد</button>'
+  +'<button class="btn btn-ghost btn-sm" style="width:auto" onclick="changeOrgCode('+numArg(o.id)+')">تغيير الكود</button>'
   +((canReceiveBenDeletePerm(o)||o.canDeleteBeneficiaries)?'<button class="btn '+(o.canDeleteBeneficiaries?'btn-danger':'btn-ghost')+' btn-sm" style="width:auto" onclick="toggleBenDeletePerm('+jsArg(o.code)+','+(o.canDeleteBeneficiaries?'false':'true')+',this)">'+(o.canDeleteBeneficiaries?'سحب صلاحية حذف المستفيدين':'🗑️ صلاحية حذف المستفيدين')+'</button>':'')
   +'<button class="btn btn-danger btn-sm" style="width:auto" onclick="delOrg('+numArg(o.id)+')">'+'حذف</button></div></div>').join('');
  return html+'</div>';
@@ -5745,6 +5760,38 @@ async function bulkDelOrgs(){if(!S.admin){toastError('الحذف الجماعي 
   S.orgBulkSel={};saveCache();renderAdmin();
   showMsg('org-msg','تم حذف '+targets.length+' منظّم نهائياً ✓',true);toastOk('تم الحذف الجماعي ✓');}
  catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
+
+function closeChangeCodeModal(){document.getElementById('bulk-delete-modal').innerHTML='';}
+function changeOrgCode(id){
+ if(!S.admin){toastError('تغيير الكود للأدمن بس.');return;}
+ const o=S.orgs.find(x=>x.id===id);if(!o)return;
+ document.getElementById('bulk-delete-modal').innerHTML=
+  '<div class="col-picker-overlay" onclick="if(event.target===this)closeChangeCodeModal()">'
+  +'<div class="col-picker-card" role="dialog" aria-modal="true" aria-label="تغيير كود منظّم">'
+  +'<h3 style="margin:0 0 10px">تغيير كود '+esc(o.name)+'</h3>'
+  +'<p class="muted" style="margin:0 0 12px">الكود الحالي: <b>'+esc(o.code)+'</b>. هيتغيّر في كل سجلاته، وجلساته الحالية هتتقفل وهيحتاج يدخل بالكود الجديد.</p>'
+  +'<div class="field"><label>الكود الجديد</label><input id="new-org-code" value="" placeholder="مثال: INF01" autocomplete="off"></div>'
+  +'<div class="msg" id="change-code-msg"></div>'
+  +'<div class="btn-row"><button type="button" class="btn" style="flex:1" onclick="submitChangeOrgCode('+numArg(o.id)+',this)">تغيير الكود</button>'
+  +'<button type="button" class="btn btn-ghost" style="flex:1" onclick="closeChangeCodeModal()">إلغاء</button></div>'
+  +'</div></div>';
+ const inp=document.getElementById('new-org-code');if(inp)inp.focus();
+}
+async function submitChangeOrgCode(id,btn){
+ const o=S.orgs.find(x=>x.id===id);if(!o)return;
+ const newCode=String(val('new-org-code')||'').trim();
+ if(!validOrgCode(newCode)){showMsg('change-code-msg','الكود لازم يكون حروف وأرقام وشرطة أو أندرسكور بس.');return;}
+ if(newCode.toLowerCase()==='admin'){showMsg('change-code-msg','الكود ده محجوز.');return;}
+ setBusy(btn,'جاري التغيير...');toastLoading('جاري تغيير الكود...');
+ try{
+  const j=await post('/api/a/org/change-code',{oldCode:o.code,newCode});
+  if(Array.isArray(j.orgs)&&j.orgs.length)S.orgs=j.orgs;
+  if(S.orgBulkSel&&S.orgBulkSel[o.code]){delete S.orgBulkSel[o.code];}
+  closeChangeCodeModal();saveCache();renderAdmin();
+  showMsg('org-msg','اتغيّر كود '+o.name+' من '+o.code+' لـ '+newCode+' ✓',true);toastOk('تم تغيير الكود ✓');
+ }catch(e){clearBusy(btn);showMsg('change-code-msg',e.message);toastError(e.message);}
+}
+
 async function delOrg(id){if(!S.admin){toastError('حذف المنظّم للأدمن بس.');return;}const o=S.orgs.find(x=>x.id===id);if(!o)return;if(!await showBulkDeleteConfirm('تحذف المنظّم نهائياً؟',[o.name+' ('+o.code+')'],'هيتمسح المنظّم نهائياً ومش هيقدر يدخل تاني. سجلات بدلاته وتقييماته القديمة هتفضل موجودة في الشيت.'))return;try{const confirmCode=await askDeleteCode('organizer',o.code,o.name);if(!confirmCode)return;toastLoading('جاري الحذف...');const j=await post('/api/a/org/del',{id,code:o.code,confirmCode});if(Array.isArray(j.orgs)&&(j.orgs.length||S.orgs.length<=1))S.orgs=j.orgs;else S.orgs=S.orgs.filter(x=>x.id!==id);saveCache();renderAdmin();showMsg('org-msg','تم حذف '+o.name+' نهائياً ✓',true);toastOk('تم الحذف ✓');}catch(e){showMsg('org-msg',e.message);toastError(e.message);}}
 function renderCampsContext(){if(S.admin)renderAdmin();else renderOrg();}
 let infoCampsLoading=false,infoCampsError='',infoCampsLoaded=false;
